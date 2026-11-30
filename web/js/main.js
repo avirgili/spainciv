@@ -13,6 +13,7 @@ import { initYieldReports } from "./ui/yieldReport.js";
 import { Minimap } from "./ui/minimap.js";
 import { icon } from "./ui/icon.js";
 import { initSearch } from "./app/search.js";
+import { createResourceMenu } from "./ui/resourceMenu.js";
 import { createEmitter, createHashState, createModes, createUi, createMapToggles } from "./app/api.js";
 import { drawHighlight, drawOverlays, invalidateHighlight, highlightBounds } from "./render/overlays.js";
 import { resourceFilterSig, layerActive, layerError, Z as LAYER_Z } from "./render/map.js";
@@ -817,20 +818,13 @@ async function main() {
 
   // --- resources toggle + minimap toggle -------------------------------------------------------------------------
   const resBtn = document.getElementById("btn-res");
-  if (resBtn) {
-    resBtn.hidden = !w.resources;
-    resBtn.innerHTML = `${icon("resources", "⛏️", { size: 15 })}<span>Resources</span>`;
-    const sync = () => {
-      resBtn.classList.toggle("active", state.showResources);
-      resBtn.setAttribute("aria-pressed", String(state.showResources));
-    };
-    resBtn.onclick = () => {
-      state.showResources = !state.showResources;
-      sync();
-      requestDraw();
-    };
-    sync();
-  }
+  if (resBtn) resBtn.hidden = !w.resources;
+  // The Resources button opens a menu of resource kinds (checkboxes per type and group); R shows or hides them all.
+  const resMenu = createResourceMenu({
+    btn: resBtn, area: document.getElementById("lens-area"), w, state,
+    hash: { register: url.register, schedule: url.schedule },
+    onChange: () => requestDraw(),
+  });
   const mmBtn = document.getElementById("btn-minimap");
   if (mmBtn) {
     mmBtn.innerHTML = icon("terrain", "🗺️", { size: 18 });
@@ -937,7 +931,7 @@ async function main() {
     }
     if (city) showCityTooltip(mx, my, city);
     else if (tip != null && tip !== "") showHtmlTooltip(mx, my, tip);
-    else if (cell >= 0) showCellTooltip(mx, my, w, cell, state.lens, state.showResources);
+    else if (cell >= 0) showCellTooltip(mx, my, w, cell, state.lens, state.showResources, state.resourceFilter);
     else hideTooltip();
     if (events.has("hover")) emitHover(cell, city || w.cityByCell.get(cell) || null, hitResource(mx, my), mx, my, lh);
   }
@@ -1091,6 +1085,7 @@ async function main() {
     if (reports.isOpen) return reports.close();
     if (dock.pickerOpen) return dock.closePicker();
     if (mapToggles.isOpen) return mapToggles.close();
+    if (resMenu?.isOpen) return resMenu.close();
     if (pedia.isOpen) return pedia.close();
     if (modes.escape()) return; // the active mode (e.g. the City view) goes before the panels
     if (events.emit("escape", {})) return;
@@ -1122,7 +1117,7 @@ async function main() {
       const all = [null, ...lensFile.lenses];
       const step = e.shiftKey ? -1 : 1;
       setLens(all[(all.indexOf(state.lens) + step + all.length) % all.length]);
-    } else if (k === "r" && w.resources) resBtn?.click();
+    } else if (k === "r" && w.resources) resMenu?.toggleShow();
   });
   window.addEventListener("keyup", (e) => {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -1200,10 +1195,8 @@ async function main() {
     },
     setHighlight(h) { state.highlight = h || null; requestDraw(); },
     highlightBounds: (h = state.highlight) => highlightBounds(w, h),
-    setResourceFilter(f) { state.resourceFilter = f || null; requestDraw(); },
-    setShowResources(on) {
-      if (!!on !== state.showResources && w.resources) resBtn?.click();
-    },
+    setResourceFilter(f) { state.resourceFilter = f || null; resMenu?.refresh(); requestDraw(); },
+    setShowResources(on) { resMenu?.setShow(on); },
     // selection, lenses, camera
     selectCity(city, { fly = true } = {}) {
       if (typeof city === "string") city = cityById.get(city) || null;

@@ -2,12 +2,13 @@ import { esc, int, popShort, compact } from "../format.js";
 import { formatLensValue } from "./lenses.js";
 import { glyph } from "./icon.js";
 import { FOREIGN } from "../world.js";
+import { resourcePredicate } from "../render/map.js";
 
 const el = () => document.getElementById("tooltip");
 
 const nameOf = (table, id) => table.find((t) => t.id === id)?.name;
 
-export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
+export function showCellTooltip(mx, my, w, i, lens, showResources = true, resourceFilter = null) {
   const raw = w.raw;
   const lines = [];
   const city = w.cityByCell.get(i);
@@ -31,8 +32,9 @@ export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
   } else if (o === FOREIGN) {
     lines.push(`<span class="muted">Beyond the borders (not mapped)</span>`);
   }
-  const res = showResources && w.resources?.byCell.get(i);
-  if (res) {
+  const keep = resourcePredicate(resourceFilter);
+  const res = showResources && (keep ? w.resources?.byCell.get(i)?.filter(keep) : w.resources?.byCell.get(i));
+  if (res?.length) {
     for (const it of res.slice(0, 4)) {
       const t = w.resources.typeById.get(it.type);
       const num = it.value == null ? "" : Math.abs(it.value) < 1e6 ? int(it.value) : compact(it.value);

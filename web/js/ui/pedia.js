@@ -107,7 +107,8 @@ export function initPedia(data) {
       ${h2("resources", "⛏️", "Resources")}
       <p>Resources mark the country's biggest power plants, mines and oil &amp; gas fields on the tiles where they are.
       Only meaningful sites are shown: each type's threshold is in its description. When zoomed out, a hex shows its
-      highest-ranked resource; zoom in to see more. Press <b>R</b> to show or hide them.</p>
+      highest-ranked resource; zoom in to see more. The <b>Resources</b> button in the lens dock picks which kinds are
+      shown, by type or by group; press <b>R</b> to show or hide them all.</p>
       ${cats.map((c) => `<h4>${esc(CATEGORY[c] || c)}</h4><table class="res-table">
         <tr><th></th><th>Type</th><th>What counts</th><th>Sites</th></tr>
         ${r.types.filter((t) => (t.category || "other") === c).map((t) => `<tr>
