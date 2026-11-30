@@ -1,0 +1,38 @@
+# Deploy the site to GitHub Pages (gh-pages branch root) on every push to main.
+# PR previews live under pr-preview/ on the same branch (see pr-preview.yml), so this deploy leaves them alone.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # web/ without the dev pages, plus usaciv-source.zip (linked from the in-app help) → dist/usaciv/
+      - name: Build site package
+        run: |
+          python -m pipeline package
+          touch dist/usaciv/.nojekyll
+
+      - uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          folder: dist/usaciv
+          branch: gh-pages
+          clean-exclude: pr-preview/
+          force: false

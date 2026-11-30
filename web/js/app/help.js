@@ -18,7 +18,7 @@ const ROWS = [
     [["/", `${MOD} K`], "Search cities and states"],
     [["L", "Shift L"], "Next / previous lens"],
     [["Legend"], "Hover or drag the scale to show only that range"],
-    [["R"], "Show or hide resources"],
+    [["R"], "Show or hide resources (the Resources button picks which kinds)"],
   ]],
   ["Panels", [
     [["?"], "This help"],
