@@ -79,6 +79,9 @@ async function main() {
   const canvas = document.getElementById("map");
   const ctx = canvas.getContext("2d");
   const cam = new Camera(world.width, world.height);
+  // The tile art switches detail by the hex's size on screen: let smaller hexes (Spain's 7 km against the original
+  // 25 km) zoom in as far, in hexes, as the original map.
+  cam.maxScale *= 25 / world.grid.radius;
   let dpr = 1;
   let hits = [];
   let queued = false;

@@ -14,9 +14,8 @@ from ..core.hexgrid import SQRT3, HexGrid
 from ..core.region import REGION
 from ..core.store import load_interim, save_interim, write_web
 
-# Land cover comes from NLCD in the US; Spain has no land-cover source yet (CORINE comes next), so its cover is 0.
-HAS_NLCD = REGION.key == "usa"
-REQUIRES = [REGION.boundaries, "natural_earth", "etopo"] + (["nlcd"] if HAS_NLCD else [])
+# Land cover: NLCD in the US, CORINE (translated to NLCD classes) in Spain.
+REQUIRES = [REGION.boundaries, "natural_earth", "etopo", REGION.cover]
 PRODUCES = ["_world", "world.json"]
 
 HEX_RADIUS_KM = REGION.hex_radius_km
@@ -82,6 +81,14 @@ COVER_NOTE = (
     "threshold is applied to the rounded developed share. NLCD covers only the lower 48, so foreign hexes (Canada, "
     "Mexico, the Caribbean) have cover 0 (none)."
 )
+if REGION.cover == "corine":
+    COVER_NOTE = (
+        "From CORINE Land Cover 2018 (~0.8 km pixels, read from the IGN's map service), sampled on a 1 km lattice "
+        "inside each Spanish hex (about 150 points). Each CORINE class counts as its closest NLCD class (olive groves, "
+        "vineyards and orchards as cropland; dehesa and pastures as pasture; matorral as scrub); the codes in this "
+        "table are those NLCD classes. Water and no-data pixels are ignored; shares are of the remaining land points, "
+        "rounded to whole percent. Foreign hexes (Portugal, France, Morocco...) have cover 0 (none)."
+    )
 # Groups competing for the dominant cover (urban is decided by its threshold first).
 GROUPS = {
     "forest": (41, 42, 43), "scrub": (52,), "grassland": (71, 21), "pasture": (81,), "cropland": (82,),
@@ -94,7 +101,8 @@ PCT = {
     "forest": (41, 42, 43), "crop": (82,), "pasture": (81,), "grass": (71, 21), "shrub": (52,),
     "wetland": (90, 95), "developed": (22, 23, 24),
 }
-NLCD_STEP_KM = 2.0
+# Spacing of the land-cover sample lattice inside a hex: ~400 points per 25 km US hex, ~150 per 7 km Spanish hex.
+COVER_STEP_KM = 2.0 if REGION.cover == "nlcd" else 1.0
 
 # Rivers: Natural Earth scalerank 1 (largest) to 10+. The 1:10m set ranks Spain's main rivers 5-9.
 RIVER_MAX_RANK = 8 if REGION.ne_scale == "50m" else 9
@@ -256,12 +264,19 @@ def majority(values: list, centre) -> object:
 
 
 def land_cover_from_nlcd(nlcd, grid, proj, owner, cover, pct) -> None:
-    """Fill cover[] and pct{} of the country's hexes from the NLCD grid (US only)."""
-    albers = AlbersEllipsoid()  # NLCD is in EPSG:5070
+    """Fill cover[] and pct{} of the country's hexes from a land-cover grid in NLCD classes: NLCD itself (EPSG:5070,
+    metres) or CORINE (EPSG:4326, degrees)."""
+    if nlcd.get("crs") == "EPSG:4326":
+        to_grid = proj.inverse  # map km → lon/lat
+    else:
+        albers = AlbersEllipsoid()  # NLCD is in EPSG:5070
+
+        def to_grid(x, y):
+            return albers(*proj.inverse(x, y))
     rows, legend = nlcd["rows"], nlcd["legend"]
     x0, dx, y0, dy = nlcd["x0"], nlcd["dx"], nlcd["y0"], nlcd["dy"]
     ncols, nrows = nlcd["cols"], len(rows)
-    lattice = hex_lattice(HEX_RADIUS_KM, NLCD_STEP_KM)
+    lattice = hex_lattice(HEX_RADIUS_KM, COVER_STEP_KM)
     no_cover = 0
     for i in range(grid.size):
         if owner[i] < 0:
@@ -269,7 +284,7 @@ def land_cover_from_nlcd(nlcd, grid, proj, owner, cover, pct) -> None:
         cx, cy = grid.center(*grid.col_row(i))
         counts: Counter = Counter()
         for ox, oy in lattice:
-            ex, ey = albers(*proj.inverse(cx + ox, cy + oy))
+            ex, ey = to_grid(cx + ox, cy + oy)
             c, r = round((ex - x0) / dx), round((ey - y0) / dy)
             if 0 <= c < ncols and 0 <= r < nrows:
                 counts[rows[r][c]] += 1
@@ -281,14 +296,14 @@ def land_cover_from_nlcd(nlcd, grid, proj, owner, cover, pct) -> None:
             continue
         for k, codes in PCT.items():
             pct[k][i] = round(100 * sum(counts[c] for c in codes) / land)
-    print(f"    {len(lattice)} NLCD points per hex; {no_cover} US hexes without land-cover samples")
+    print(f"    {len(lattice)} land-cover points per hex; {no_cover} hexes of the country without land-cover samples")
 
 
 def build() -> None:
     bounds = load_interim(REGION.boundaries)
     ne = load_interim("natural_earth")
     etopo = load_interim("etopo")
-    nlcd = load_interim("nlcd") if HAS_NLCD else None
+    nlcd = load_interim(REGION.cover)
 
     states = [s for s in bounds["states"] if s["fips"] not in EXCLUDE]
     states.sort(key=lambda s: s["name"])
@@ -477,13 +492,10 @@ def build() -> None:
                 water[i] = COAST if near_land or elev[i] > COAST_DEPTH_M else OCEAN
     print(f"    {no_elev} hexes without elevation samples; {valley_floor} valley-floor hexes eased one relief class")
 
-    # --- land cover from NLCD --------------------------------------------------------------------
+    # --- land cover from NLCD (or CORINE in NLCD classes) -------------------------------------------
     cover = [0] * grid.size
     pct = {k: [0] * grid.size for k in PCT}
-    if nlcd is None:
-        print("    no land-cover source for this region yet: cover 0 everywhere")
-    else:
-        land_cover_from_nlcd(nlcd, grid, proj, owner, cover, pct)
+    land_cover_from_nlcd(nlcd, grid, proj, owner, cover, pct)
 
     # --- rivers ----------------------------------------------------------------------------------
     # Lake centerlines are kept only where they cross land hexes (reservoirs narrower than half a hex,

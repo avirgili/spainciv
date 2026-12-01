@@ -438,7 +438,11 @@ function pivotCountry(w, i) {
 
 // --- 2. cropland patchwork ----------------------------------------------------------------------------------------
 
-const FIELD_T = 256; // km per pattern tile (about six hexes across, so the repeat is hard to spot)
+const FIELD_T = 256; // art km per pattern tile (about six hexes across, so the repeat is hard to spot)
+// The field art is drawn in "art km", sized for the original 25 km hexes; a map with smaller hexes shrinks it in
+// proportion, so fields keep the same size relative to a hex (Spain's 7 km hexes: 1 art km = 0.28 km).
+const ART_HEX_KM = 25;
+const artKm = (w) => w.grid.R / ART_HEX_KM;
 const FIELD_TILE_MAX_PX = 2048;
 const FIELD_ALPHA = { far: 0.6, mid: 0.9, near: 1, close: 1 };
 
@@ -459,8 +463,9 @@ function fieldRegion(w, i) {
     const lonMid = band * 3 - 130 + 1.5;
     return { key: `p${band}`, ang: -t.a.n * (lonMid - t.a.lon0) * RAD, ox: band * 37.3, oy: band * 23.9 };
   }
-  // Metes-and-bounds country (or no projection): an irregular direction per ~280 km region.
-  const bx = Math.floor(w.grid.cx(i) / 280), by = Math.floor(w.grid.cy(i) / 280);
+  // Metes-and-bounds country (or no projection): an irregular direction per ~280 art km region.
+  const k = artKm(w);
+  const bx = Math.floor(w.grid.cx(i) / (280 * k)), by = Math.floor(w.grid.cy(i) / (280 * k));
   const id = bx * 7919 + by * 104729;
   const ang = [-0.42, -0.2, 0.12, 0.3, 0.52, -0.08][Math.floor(hash01(id, 5) * 6)];
   return { key: `e${bx},${by}`, ang, ox: hash01(id, 6) * FIELD_T, oy: hash01(id, 7) * FIELD_T };
@@ -477,8 +482,9 @@ function drawFields(ctx, cells, w, s, dpr, lod, Rpx) {
     gr.cells.push(i);
   }
   if (!groups.size) return;
-  // Pattern pixels per km: the power-of-two bucket of the zoom, capped so the tile canvas stays small.
-  let sb = 2 ** Math.round(Math.log2(s));
+  // Pattern pixels per art km: the power-of-two bucket of the zoom, capped so the tile canvas stays small.
+  const k = artKm(w);
+  let sb = 2 ** Math.round(Math.log2(s * k));
   while (FIELD_T * sb * dpr > FIELD_TILE_MAX_PX && sb > 1 / 64) sb /= 2;
   const dpx = sb * dpr;
   const base = FIELD_ALPHA[lod] ?? 1;
@@ -487,7 +493,7 @@ function drawFields(ctx, cells, w, s, dpr, lod, Rpx) {
     paintFieldTile(g, dpx);
   }));
   for (const { reg, foreign, cells: list } of groups.values()) {
-    pat.setTransform(new DOMMatrix().translateSelf(reg.ox, reg.oy).rotateSelf(reg.ang / RAD).scaleSelf(1 / dpx));
+    pat.setTransform(new DOMMatrix().translateSelf(reg.ox * k, reg.oy * k).rotateSelf(reg.ang / RAD).scaleSelf(k / dpx));
     ctx.globalAlpha = foreign ? FOREIGN_ALPHA : 1;
     ctx.fillStyle = pat;
     ctx.fill(hexRunsPath(w.grid, list));
