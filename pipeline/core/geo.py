@@ -1,7 +1,7 @@
 """Small, dependency-free geometry helpers.
 
 Everything on the map lives in "map km": an Albers equal-area projection of the
-contiguous US, shifted so the top-left of the map is (0, 0) and y points *down*
+active region (pipeline/core/region.py: Spain or the contiguous US), shifted so the top-left of the map is (0, 0) and y points *down*
 (like screen coordinates). Both the hex grid and the browser use this space.
 """
 
@@ -11,8 +11,10 @@ import json
 import math
 import xml.etree.ElementTree as ET
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import IO, Iterable, Iterator
+
+from .region import REGION
 
 R_EARTH_KM = 6371.0088
 
@@ -77,14 +79,22 @@ class AlbersEllipsoid:
 
 @dataclass
 class MapProjection:
-    """lon/lat → map km (origin top-left, y down)."""
+    """lon/lat → map km (origin top-left, y down).
+
+    The Albers parameters default to the active region (pipeline/core/region.py); they are saved with the
+    projection, so a grid built for one country is always read back with that country's projection.
+    """
 
     min_x: float
     max_y: float
     margin: float
+    lat1: float = field(default_factory=lambda: REGION.lat1)
+    lat2: float = field(default_factory=lambda: REGION.lat2)
+    lat0: float = field(default_factory=lambda: REGION.lat0)
+    lon0: float = field(default_factory=lambda: REGION.lon0)
 
     def __post_init__(self):
-        self._albers = Albers()
+        self._albers = Albers(self.lat1, self.lat2, self.lat0, self.lon0)
 
     def __call__(self, lon: float, lat: float) -> tuple[float, float]:
         x, y = self._albers(lon, lat)
@@ -95,7 +105,8 @@ class MapProjection:
         return self._albers.inverse(x + self.min_x - self.margin, self.max_y + self.margin - y)
 
     def to_dict(self) -> dict:
-        return {"min_x": self.min_x, "max_y": self.max_y, "margin": self.margin}
+        return {"min_x": self.min_x, "max_y": self.max_y, "margin": self.margin,
+                "lat1": self.lat1, "lat2": self.lat2, "lat0": self.lat0, "lon0": self.lon0}
 
 
 def ring_contains(ring: list[tuple[float, float]], x: float, y: float) -> bool:

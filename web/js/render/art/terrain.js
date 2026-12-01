@@ -371,14 +371,17 @@ function speckle(g, S, r, n, dark, light) {
 // --- geography (lon/lat of a cell) ---------------------------------------------------------------------------------
 
 // Albers equal-area conic of the pipeline (pipeline/core/geo.py Albers + MapProjection); keep in sync.
+// Its parameters come from world.json `projection` (lat1, lat2, lat0, lon0: pipeline/core/region.py); a projection
+// without them is the original US one.
 const RAD = Math.PI / 180;
-const ALBERS = (() => {
-  const RE = 6371.0088, p1 = 29.5 * RAD, p2 = 45.5 * RAD, p0 = 37.5 * RAD;
+const US_ALBERS = { lat1: 29.5, lat2: 45.5, lat0: 37.5, lon0: -96 };
+function albers({ lat1, lat2, lat0, lon0 } = US_ALBERS) {
+  const RE = 6371.0088, p1 = lat1 * RAD, p2 = lat2 * RAD, p0 = lat0 * RAD;
   const n = (Math.sin(p1) + Math.sin(p2)) / 2;
   const c = Math.cos(p1) ** 2 + 2 * n * Math.sin(p1);
-  return { RE, n, c, rho0: (RE * Math.sqrt(c - 2 * n * Math.sin(p0))) / n, lon0: -96 };
-})();
-// The shipped grid's projection (data/interim/_world.json), used when world.json does not carry `projection`.
+  return { RE, n, c, rho0: (RE * Math.sqrt(c - 2 * n * Math.sin(p0))) / n, lon0 };
+}
+// The original US grid's projection (data/interim/_world.json), used when world.json does not carry `projection`.
 const SHIPPED_PROJ = { min_x: -2350.109311515341, max_y: 1559.2228881834299, margin: 200, grid: [25, 117, 90] };
 const geoTables = new WeakMap();
 
@@ -388,7 +391,8 @@ function geoTable(w) {
     const raw = w.raw, g = w.grid, sp = SHIPPED_PROJ;
     const p = raw.projection
       || (raw.margin === sp.margin && g.R === sp.grid[0] && g.cols === sp.grid[1] && g.rows === sp.grid[2] ? sp : null);
-    t = p ? { p, lon: new Float32Array(g.size).fill(NaN), lat: new Float32Array(g.size) } : null;
+    const a = p && albers("lon0" in p ? p : US_ALBERS);
+    t = p ? { p, a, lon: new Float32Array(g.size).fill(NaN), lat: new Float32Array(g.size) } : null;
     geoTables.set(w, t);
   }
   return t;
@@ -398,7 +402,7 @@ function geoTable(w) {
 function geo(w, i) {
   const t = geoTable(w);
   if (t && Number.isNaN(t.lon[i])) {
-    const { RE, n, c, rho0, lon0 } = ALBERS;
+    const { RE, n, c, rho0, lon0 } = t.a;
     const X = w.grid.cx(i) + t.p.min_x - t.p.margin, Y = t.p.max_y + t.p.margin - w.grid.cy(i);
     const dy = rho0 - Y, rho = Math.hypot(X, dy);
     const s = (c - ((rho * n) / RE) ** 2) / (2 * n);
@@ -453,7 +457,7 @@ function fieldRegion(w, i) {
     // n·(lon − lon0) per 3° band keeps them aligned with the real section lines.
     const band = Math.floor((t.lon[i] + 130) / 3);
     const lonMid = band * 3 - 130 + 1.5;
-    return { key: `p${band}`, ang: -ALBERS.n * (lonMid - ALBERS.lon0) * RAD, ox: band * 37.3, oy: band * 23.9 };
+    return { key: `p${band}`, ang: -t.a.n * (lonMid - t.a.lon0) * RAD, ox: band * 37.3, oy: band * 23.9 };
   }
   // Metes-and-bounds country (or no projection): an irregular direction per ~280 km region.
   const bx = Math.floor(w.grid.cx(i) / 280), by = Math.floor(w.grid.cy(i) / 280);

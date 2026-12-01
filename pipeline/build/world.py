@@ -11,13 +11,14 @@ from collections import Counter
 
 from ..core.geo import AlbersEllipsoid, MapProjection, Shape, ShapeIndex
 from ..core.hexgrid import SQRT3, HexGrid
+from ..core.region import REGION
 from ..core.store import load_interim, save_interim, write_web
 
 REQUIRES = ["census_boundaries", "natural_earth", "etopo", "nlcd"]
 PRODUCES = ["_world", "world.json"]
 
-HEX_RADIUS_KM = 25.0
-MARGIN_KM = 200.0
+HEX_RADIUS_KM = REGION.hex_radius_km
+MARGIN_KM = REGION.margin_km
 CONUS_EXCLUDE = {"02", "15", "60", "66", "69", "72", "78"}  # AK, HI, territories
 
 # Cell owner codes (besides state index >= 0)
@@ -257,7 +258,7 @@ def build() -> None:
     counties = [c for c in bounds["counties"] if c["state_fips"] not in CONUS_EXCLUDE]
     counties.sort(key=lambda c: c["geoid"])
 
-    # Projection: fit the lower-48 with a margin.
+    # Projection: fit the country's outline with a margin.
     probe = MapProjection(0, 0, 0)
     xs, ys = [], []
     for s in states:
@@ -513,6 +514,7 @@ def build() -> None:
             "width": round(width, 1),
             "height": round(height, 1),
             "margin": MARGIN_KM,
+            "projection": proj.to_dict(),
             "owner": owner,
             "county": county,
             "elev": elev,

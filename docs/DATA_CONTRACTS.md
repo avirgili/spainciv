@@ -1,7 +1,7 @@
 # Data contracts (v2)
 
 The pipeline (Python) and the browser (web/js) agree on these files in `web/data/`. Change a contract here first, then on
-both sides. All coordinates are **map km**: Albers equal-area, origin top-left, y **down** (see `pipeline/core/geo.py`).
+both sides. All coordinates are **map km**: Albers equal-area (parameters per country in `pipeline/core/region.py`), origin top-left, y **down** (see `pipeline/core/geo.py`).
 Per-cell arrays have length `grid.cols * grid.rows`, with index `row * cols + col` (pointy-top, odd-r layout, see
 `pipeline/core/hexgrid.py` ⇄ `web/js/hex.js`). `null` always means "no data". Never write `0` as a stand-in for "unknown".
 
@@ -44,6 +44,8 @@ Per-cell arrays have length `grid.cols * grid.rows`, with index `row * cols + co
   "version": 2,
   "grid": {"radius": 25, "cols": 117, "rows": 90},
   "width": 5002.0, "height": 3301.7, "margin": 200,
+  "projection": {"min_x": -2350.1, "max_y": 1559.2, "margin": 200,     // optional: MapProjection kwargs. Without it the
+                 "lat1": 29.5, "lat2": 45.5, "lat0": 37.5, "lon0": -96}, // browser assumes the original US grid
   "owner":  [int],   // -1 water, -2 foreign land (Canada, Mexico, the Caribbean), >=0 index into states
   "county": [int],   // index into counties, -1 if none
   "elev":   [int],   // metres. Land: mean of land samples only. Water: mean of the hex's ETOPO samples below sea
