@@ -29,6 +29,11 @@ class Region:
     lat_min: float
     lon_max: float
     lat_max: float
+    # Where the country's own outlines come from (a source id whose interim has "states" and "counties"), the
+    # country's code in Natural Earth (left out of the foreign land), and the Natural Earth scale to use.
+    boundaries: str
+    adm0: str
+    ne_scale: str
 
     def projection_params(self) -> dict:
         return {"lat1": self.lat1, "lat2": self.lat2, "lat0": self.lat0, "lon0": self.lon0}
@@ -39,6 +44,7 @@ USA = Region(
     lat1=29.5, lat2=45.5, lat0=37.5, lon0=-96.0,  # the standard USGS parameters
     hex_radius_km=25.0, margin_km=200.0,
     lon_min=-131.0, lat_min=22.0, lon_max=-60.0, lat_max=56.0,
+    boundaries="census_boundaries", adm0="USA", ne_scale="50m",
 )
 
 # Peninsular Spain and the Balearic Islands, about 1,100 × 850 km. Canarias, Ceuta and Melilla will come later as
@@ -48,7 +54,9 @@ SPAIN = Region(
     key="spain", name="España",
     lat1=37.0, lat2=43.0, lat0=40.0, lon0=-3.5,
     hex_radius_km=7.0, margin_km=80.0,
-    lon_min=-11.0, lat_min=34.8, lon_max=5.5, lat_max=44.8,
+    lon_min=-11.0, lat_min=34.0, lon_max=6.5, lat_max=44.8,  # south to 34°: Melilla plus the margin
+    # 1:10m Natural Earth: the 1:50m coasts and rivers are too coarse for 7 km hexes.
+    boundaries="gisco_nuts", adm0="ESP", ne_scale="10m",
 )
 
 REGIONS = {r.key: r for r in (USA, SPAIN)}

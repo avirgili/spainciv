@@ -14,12 +14,15 @@ from ..core.hexgrid import SQRT3, HexGrid
 from ..core.region import REGION
 from ..core.store import load_interim, save_interim, write_web
 
-REQUIRES = ["census_boundaries", "natural_earth", "etopo", "nlcd"]
+# Land cover comes from NLCD in the US; Spain has no land-cover source yet (CORINE comes next), so its cover is 0.
+HAS_NLCD = REGION.key == "usa"
+REQUIRES = [REGION.boundaries, "natural_earth", "etopo"] + (["nlcd"] if HAS_NLCD else [])
 PRODUCES = ["_world", "world.json"]
 
 HEX_RADIUS_KM = REGION.hex_radius_km
 MARGIN_KM = REGION.margin_km
-CONUS_EXCLUDE = {"02", "15", "60", "66", "69", "72", "78"}  # AK, HI, territories
+# Parts of the country left off the map: AK, HI and the territories; Canarias (outside the Spanish window).
+EXCLUDE = {"02", "15", "60", "66", "69", "72", "78", "ES70"}
 
 # Cell owner codes (besides state index >= 0)
 WATER, FOREIGN = -1, -2
@@ -92,6 +95,11 @@ PCT = {
     "wetland": (90, 95), "developed": (22, 23, 24),
 }
 NLCD_STEP_KM = 2.0
+
+# Rivers: Natural Earth scalerank 1 (largest) to 10+. The 1:10m set ranks Spain's main rivers 5-9.
+RIVER_MAX_RANK = 8 if REGION.ne_scale == "50m" else 9
+# Natural Earth 1:10m lost the accented letters of some names.
+RIVER_NAME_FIXES = {"Mio": "Miño", "Zncara": "Záncara", "Sane": "Saône"}
 
 
 def classify_relief(mean: float, std: float) -> int:
@@ -247,15 +255,44 @@ def majority(values: list, centre) -> object:
     return centre if centre in tied else tied[0]
 
 
+def land_cover_from_nlcd(nlcd, grid, proj, owner, cover, pct) -> None:
+    """Fill cover[] and pct{} of the country's hexes from the NLCD grid (US only)."""
+    albers = AlbersEllipsoid()  # NLCD is in EPSG:5070
+    rows, legend = nlcd["rows"], nlcd["legend"]
+    x0, dx, y0, dy = nlcd["x0"], nlcd["dx"], nlcd["y0"], nlcd["dy"]
+    ncols, nrows = nlcd["cols"], len(rows)
+    lattice = hex_lattice(HEX_RADIUS_KM, NLCD_STEP_KM)
+    no_cover = 0
+    for i in range(grid.size):
+        if owner[i] < 0:
+            continue
+        cx, cy = grid.center(*grid.col_row(i))
+        counts: Counter = Counter()
+        for ox, oy in lattice:
+            ex, ey = albers(*proj.inverse(cx + ox, cy + oy))
+            c, r = round((ex - x0) / dx), round((ey - y0) / dy)
+            if 0 <= c < ncols and 0 <= r < nrows:
+                counts[rows[r][c]] += 1
+        counts = Counter({legend[ch]: n for ch, n in counts.items()})
+        land = sum(n for code, n in counts.items() if code not in (0, 11))
+        cover[i] = dominant_cover(counts, land)
+        if not land:
+            no_cover += 1
+            continue
+        for k, codes in PCT.items():
+            pct[k][i] = round(100 * sum(counts[c] for c in codes) / land)
+    print(f"    {len(lattice)} NLCD points per hex; {no_cover} US hexes without land-cover samples")
+
+
 def build() -> None:
-    bounds = load_interim("census_boundaries")
+    bounds = load_interim(REGION.boundaries)
     ne = load_interim("natural_earth")
     etopo = load_interim("etopo")
-    nlcd = load_interim("nlcd")
+    nlcd = load_interim("nlcd") if HAS_NLCD else None
 
-    states = [s for s in bounds["states"] if s["fips"] not in CONUS_EXCLUDE]
+    states = [s for s in bounds["states"] if s["fips"] not in EXCLUDE]
     states.sort(key=lambda s: s["name"])
-    counties = [c for c in bounds["counties"] if c["state_fips"] not in CONUS_EXCLUDE]
+    counties = [c for c in bounds["counties"] if c["state_fips"] not in EXCLUDE]
     counties.sort(key=lambda c: c["geoid"])
 
     # Projection: fit the country's outline with a margin.
@@ -441,33 +478,12 @@ def build() -> None:
     print(f"    {no_elev} hexes without elevation samples; {valley_floor} valley-floor hexes eased one relief class")
 
     # --- land cover from NLCD --------------------------------------------------------------------
-    albers = AlbersEllipsoid()  # NLCD is in EPSG:5070
-    rows, legend = nlcd["rows"], nlcd["legend"]
-    x0, dx, y0, dy = nlcd["x0"], nlcd["dx"], nlcd["y0"], nlcd["dy"]
-    ncols, nrows = nlcd["cols"], len(rows)
-    lattice = hex_lattice(HEX_RADIUS_KM, NLCD_STEP_KM)
     cover = [0] * grid.size
     pct = {k: [0] * grid.size for k in PCT}
-    no_cover = 0
-    for i in range(grid.size):
-        if owner[i] < 0:
-            continue
-        cx, cy = grid.center(*grid.col_row(i))
-        counts: Counter = Counter()
-        for ox, oy in lattice:
-            ex, ey = albers(*proj.inverse(cx + ox, cy + oy))
-            c, r = round((ex - x0) / dx), round((ey - y0) / dy)
-            if 0 <= c < ncols and 0 <= r < nrows:
-                counts[rows[r][c]] += 1
-        counts = Counter({legend[ch]: n for ch, n in counts.items()})
-        land = sum(n for code, n in counts.items() if code not in (0, 11))
-        cover[i] = dominant_cover(counts, land)
-        if not land:
-            no_cover += 1
-            continue
-        for k, codes in PCT.items():
-            pct[k][i] = round(100 * sum(counts[c] for c in codes) / land)
-    print(f"    {len(lattice)} NLCD points per hex; {no_cover} US hexes without land-cover samples")
+    if nlcd is None:
+        print("    no land-cover source for this region yet: cover 0 everywhere")
+    else:
+        land_cover_from_nlcd(nlcd, grid, proj, owner, cover, pct)
 
     # --- rivers ----------------------------------------------------------------------------------
     # Lake centerlines are kept only where they cross land hexes (reservoirs narrower than half a hex,
@@ -478,20 +494,21 @@ def build() -> None:
 
     by_river: dict[tuple, list] = {}
     for r in ne["rivers"]:
-        if r["rank"] > 8:
+        if r["rank"] > RIVER_MAX_RANK:
             continue
         line = [proj(lon, lat) for lon, lat in r["line"]]
         if (r.get("featurecla") or "").startswith("Lake Centerline"):
             parts = [run for p in clip_polyline(line, width, height) for run in land_runs(p, on_land)]
         else:
             parts = clip_polyline(line, width, height)
-        by_river.setdefault((r["name"], r["rank"]), []).extend(parts)
+        name = RIVER_NAME_FIXES.get(r["name"], r["name"])
+        by_river.setdefault((name, r["rank"]), []).extend(parts)
     rivers = []
     for (name, rank), parts in by_river.items():
         for piece in join_lines(parts):
             if sum(math.dist(a, b) for a, b in zip(piece, piece[1:])) < 1.0:
                 continue  # a corner clipped down to nothing
-            pts = simplify(piece, 4.0)
+            pts = simplify(piece, 0.16 * HEX_RADIUS_KM)  # 4 km for 25 km hexes
             if len(pts) >= 2:
                 rivers.append({"name": name, "rank": rank, "pts": [round(v, 1) for p in pts for v in p]})
 

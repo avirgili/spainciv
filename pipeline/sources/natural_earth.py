@@ -1,25 +1,28 @@
 from ..core.geo import bbox_intersects, geojson_lines, geojson_rings, load_geojson
+from ..core.region import REGION
 from ..core.source import Source, SourceInfo
 
 # Pinned to a release tag so the content (and sha256) cannot change under the same URL.
 TAG = "v5.1.2"
 BASE = f"https://raw.githubusercontent.com/nvkelso/natural-earth-vector/{TAG}/geojson"
-BBOX = (-132.0, 20.0, -60.0, 56.0)  # lon/lat window around the lower 48 and the map margin
+# lon/lat window around the active region and the map margin (one degree of slack on each side)
+BBOX = (REGION.lon_min - 1, REGION.lat_min - 1, REGION.lon_max + 1, REGION.lat_max + 1)
+SCALE = REGION.ne_scale
 
 
 class NaturalEarth(Source):
     info = SourceInfo(
         id="natural_earth",
-        title="Natural Earth 1:50m (countries, lakes, rivers)",
+        title=f"Natural Earth 1:{SCALE} (countries, lakes, rivers)",
         publisher="Natural Earth",
         homepage="https://www.naturalearthdata.com/",
         license="Public domain",
-        description="Neighbouring countries (Canada, Mexico, Cuba, the Bahamas; shown fogged), large lakes and major rivers. "
+        description="Neighbouring countries (shown fogged), large lakes and major rivers. "
         f"Files are pinned to the natural-earth-vector release {TAG}.",
-        used_for=["Foreign land (Canada, Mexico, Caribbean)", "Lakes", "Rivers"],
+        used_for=["Foreign land (neighbouring countries)", "Lakes", "Rivers"],
     )
 
-    FILES = ["ne_50m_admin_0_countries", "ne_50m_lakes", "ne_50m_rivers_lake_centerlines"]
+    FILES = [f"ne_{SCALE}_admin_0_countries", f"ne_{SCALE}_lakes", f"ne_{SCALE}_rivers_lake_centerlines"]
 
     def _path(self, name):
         return f"{TAG}/{name}.geojson"
@@ -32,22 +35,22 @@ class NaturalEarth(Source):
         return load_geojson(self.raw_dir / self._path(name))
 
     def process(self):
-        # Every non-US country with land in the window (Canada, Mexico, Cuba, the Bahamas, Bermuda...),
+        # Every other country with land in the window (for Spain: Portugal, France, Andorra, Morocco...),
         # keeping only its rings there, so foreign coasts inside the map are land rather than sea.
         countries = []
-        for f in self._features("ne_50m_admin_0_countries"):
-            if f["properties"].get("ADM0_A3") == "USA":
+        for f in self._features(f"ne_{SCALE}_admin_0_countries"):
+            if f["properties"].get("ADM0_A3") == REGION.adm0:
                 continue
             rings = [r for r in geojson_rings(f["geometry"]) if bbox_intersects(r, BBOX)]
             if rings:
                 countries.append({"name": f["properties"]["ADMIN"], "rings": rings})
         lakes = []
-        for f in self._features("ne_50m_lakes"):
+        for f in self._features(f"ne_{SCALE}_lakes"):
             rings = geojson_rings(f["geometry"])
             if rings and bbox_intersects(rings[0], BBOX):
                 lakes.append({"name": f["properties"].get("name"), "rings": rings})
         rivers = []
-        for f in self._features("ne_50m_rivers_lake_centerlines"):
+        for f in self._features(f"ne_{SCALE}_rivers_lake_centerlines"):
             p = f["properties"]
             for line in geojson_lines(f["geometry"]):
                 if bbox_intersects(line, BBOX):
@@ -55,7 +58,7 @@ class NaturalEarth(Source):
                         {"name": p.get("name"), "rank": p.get("scalerank", 10), "featurecla": p.get("featurecla"), "line": line}
                     )
         return {
-            "vintage": f"Natural Earth {TAG} (1:50m)",
+            "vintage": f"Natural Earth {TAG} (1:{SCALE})",
             "_files": [self._path(n) for n in self.FILES],
             "countries": countries,
             "lakes": lakes,
@@ -93,7 +96,7 @@ class NaturalEarthRoads(Source):
         roads, rail, types = [], [], {}
         for f in load_geojson(self.raw_dir / self._path("ne_10m_roads")):
             p = f["properties"]
-            if p.get("sov_a3") != "USA" or p.get("featurecla") == "Ferry":
+            if p.get("sov_a3") != REGION.adm0 or p.get("featurecla") == "Ferry":
                 continue
             types[p.get("type")] = types.get(p.get("type"), 0) + 1
             if p.get("type") == "Ferry Route":
