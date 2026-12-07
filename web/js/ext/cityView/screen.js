@@ -423,7 +423,7 @@ export function render(el, m, h) {
     if (!dHost.isConnected) return;
     dHost.innerHTML = districtsHtml(m, dd ?? null, mil ?? null);
     typeSlot.innerHTML = badgeHtml(m, dd ?? null);
-    h.onDistricts?.(dd ? cityDistricts(dd, mil, m.city.id) : []);
+    h.onDistricts?.(dd || mil ? cityDistricts(dd ?? null, mil ?? null, m.city.id) : []);
   }, () => { if (dHost.isConnected) dHost.innerHTML = districtsHtml(m, null, null); });
 
   // Member counties arrive with counties.json (loaded once, on demand).

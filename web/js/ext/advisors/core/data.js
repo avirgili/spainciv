@@ -32,8 +32,10 @@ export const LAND_COLOR = {
 export { LAND_KEYS };
 
 export function buildData(app) {
-  const { cities = [], states = [], nation = {}, counties, resources, sources = [] } = app.data;
+  const { cities = [], nation = {}, counties, resources, sources = [] } = app.data;
   const w = app.w;
+  // Spain has no states.json yet: its communities come from world.json (same order as the hex owner index).
+  const states = app.data.states || w.raw.states || [];
   const grid = w.grid;
   const owner = w.raw.owner;
   const countyOf = w.raw.county || [];
@@ -352,6 +354,26 @@ function extendMilitary(data, mil) {
     return m;
   };
   const byState = instBy("state"), byMetro = instBy("cbsa");
+  if ((mil.sources || []).includes("osm_military")) {
+    // Spain: installations from OpenStreetMap, no personnel or spending figures.
+    const land = new Map();
+    for (const it of mil.installations || []) if (it.state) land.set(it.state, (land.get(it.state) || 0) + (it.area_km2 || 0));
+    states.addFields([
+      F4("installations", "Instalaciones militares", "int", { unit: "instalaciones", source: "osm_military", group: "Defensa", description: `Bases, acuartelamientos y campos de maniobras de la comunidad (${v.installations || "OpenStreetMap"}). Sus tamaños no son comparables: va de un cuartel a un campo de maniobras.` }),
+      F4("mil_land", "Terreno militar", "int", { unit: "km²", source: "osm_military", group: "Defensa", description: `Superficie dentro de los contornos de las instalaciones militares de la comunidad (${v.installations || "OpenStreetMap"}).` }),
+    ]);
+    for (const r of states.rows) Object.assign(r.v, { installations: byState.get(r.key) || 0, mil_land: Math.round(land.get(r.key) || 0) });
+    metros.addFields([
+      F4("encampment", "Plaza militar", "text", { source: "osm_military", group: "Defensa", description: `Fortaleza o guarnición cuando la ciudad cumple la regla; en blanco si no. ${mil.rules?.encampment || mil.rule || ""}` }),
+      F4("installations", "Instalaciones militares", "int", { unit: "instalaciones", source: "osm_military", group: "Defensa", description: "Instalaciones militares dentro de los hexágonos de la ciudad (OpenStreetMap). Sus tamaños no son comparables." }),
+    ]);
+    for (const r of metros.rows) {
+      const c = mil.cities?.[r.key];
+      r.v.encampment = c ? (c.tier === "fortress" ? "Fortaleza" : "Guarnición") + (c.naval ? " (naval)" : "") : null;
+      r.v.installations = byMetro.get(r.key) || 0;
+    }
+    return;
+  }
   const src = { personnel: "dmdc_personnel", spending: "oldcc_spending" };
   states.addFields([
     F4("mil_active", "Active-duty troops", "int", { unit: "people, by duty state", source: src.personnel, group: "Military", description: `Active-duty personnel of all services incl. Coast Guard, by duty state (${v.personnel || "DMDC"}). Excludes most deployed and temporary-duty personnel.` }),
