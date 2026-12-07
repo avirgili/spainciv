@@ -44,10 +44,10 @@ export function statRow(ic, fallback, label, v, nv, fmt, higherIsGood) {
 export function amenities(o, n) {
   return `
     ${statRow("unemployment", "😐", "Unemployment", o.unemployment, n.unemployment, (x) => pct(x), false)}
-    ${statRow("l-income", "💵", "Median household income", o.median_income, n.median_income, dollars, true)}
-    ${statRow("l-home", "🏠", "Median home value", o.home_value, n.home_value, dollars, null)}
-    ${statRow("l-homeownership", "🔑", "Median gross rent / mo", o.median_rent, n.median_rent, dollars, false)}
-    ${statRow(null, "⚖️", "Rent ÷ income", o.rent_burden, n.rent_burden, (x) => pct(x), false)}`;
+    ${statRow("l-income", "💵", "Renta mediana por hogar", o.median_income, n.median_income, dollars, true)}
+    ${statRow("l-home", "🏠", "Valor mediano de la vivienda", o.home_value, n.home_value, dollars, null)}
+    ${statRow("l-homeownership", "🔑", "Alquiler mediano / mes", o.median_rent, n.median_rent, dollars, false)}
+    ${statRow(null, "⚖️", "Alquiler ÷ renta", o.rent_burden, n.rent_burden, (x) => pct(x), false)}`;
 }
 
 // Workforce by industry with location quotients vs. the nation ("specialisation"). limit = max rows (0 = all).
@@ -59,7 +59,7 @@ export function industries(o, nation, limit = 0) {
     .filter(([, v]) => v > 0)
     .sort((a, b) => b[1] - a[1]);
   if (limit) rows = rows.slice(0, limit);
-  if (!rows.length) return `<p class="muted">No industry data.</p>`;
+  if (!rows.length) return `<p class="muted">Sin datos de sectores.</p>`;
   const maxShare = rows[0][1] / total;
   return rows
     .map(([k, v]) => {
@@ -111,14 +111,14 @@ export function showPanel(spec) {
     <div class="sheet-grip" aria-hidden="true"></div>
     <div class="cp-head">
       <div class="stripe" style="background:${spec.stripe}"></div>
-      <button class="icon-btn cp-close" aria-label="Close panel (Esc)" title="Close (Esc)">${icon("close", "✕", { size: 13 })}</button>
+      <button class="icon-btn cp-close" aria-label="Cerrar el panel (Esc)" title="Cerrar (Esc)">${icon("close", "✕", { size: 13 })}</button>
       <div class="cp-kind">${spec.kind === "state" ? "State" : "City"}</div>
       <h2 class="cp-name">${spec.titleHtml ?? esc(spec.title)}</h2>
       ${spec.sub ? `<div class="cp-full">${spec.sub}</div>` : ""}
       ${spec.headExtra || ""}
     </div>
     ${spec.sections.filter(Boolean).map((s) => `<section class="cp-section"><h3>${s.title}</h3>${s.html}</section>`).join("")}
-    <div class="cp-foot">${spec.foot || ""} <a href="#" data-pedia>Almanac ›</a></div>`;
+    <div class="cp-foot">${spec.foot || ""} <a href="#" data-pedia>Almanaque ›</a></div>`;
   panel.hidden = false;
   panel.scrollTop = 0;
   panel.classList.remove("dragging-sheet");

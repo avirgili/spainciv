@@ -21,6 +21,8 @@ def build() -> None:
         except FileNotFoundError:
             payload = {}
         manifest = read_manifest(s.id)
+        if not payload and not manifest:
+            continue  # never fetched for this map (e.g. the US sources on the Spanish map): nothing to cite
         used = payload.get("files")  # raw files the latest process() said it used, else cite them all
         names = sorted(manifest) if used is None else [f for f in sorted(used) if f in manifest]
         if used is not None and len(names) < len(used):

@@ -88,13 +88,13 @@ export function createResourceMenu({ btn, area, w, state, hash, onChange }) {
   btn.setAttribute("aria-expanded", "false");
   btn.setAttribute("aria-controls", "res-pop");
   btn.removeAttribute("aria-pressed");
-  btn.title = "Resources: choose which kinds are shown on the tiles (R shows or hides them all)";
+  btn.title = "Recursos: elige qué tipos se muestran en las casillas (R los muestra u oculta todos)";
   const pop = document.createElement("div");
   pop.id = "res-pop";
   pop.className = "panel map-layers-pop res-pop";
   pop.hidden = true;
   pop.setAttribute("role", "dialog");
-  pop.setAttribute("aria-label", "Resources shown on the map");
+  pop.setAttribute("aria-label", "Recursos que se muestran en el mapa");
   (area || document.body).insertBefore(pop, (area || document.body).firstChild);
   let restoreFocus = null;
 
@@ -140,7 +140,7 @@ export function createResourceMenu({ btn, area, w, state, hash, onChange }) {
     const on = state.showResources;
     btn.classList.toggle("active", on && n > 0);
     const label = !on ? "hidden" : n === allIds.length ? "all shown" : `${n} of ${allIds.length} kinds shown`;
-    btn.setAttribute("aria-label", `Resources (${label})`);
+    btn.setAttribute("aria-label", `Recursos (${label})`);
     const badge = on && n < allIds.length ? `<b class="ml-count">${n}</b>` : "";
     btn.innerHTML = `${glyph({ icon: "resources", emoji: "⛏️" }, 15)}<span>Resources</span>${badge}`;
   }
@@ -159,7 +159,7 @@ export function createResourceMenu({ btn, area, w, state, hash, onChange }) {
     };
     pop.innerHTML = `
       <button type="button" class="ml-row rm-show${show ? " on" : ""}" role="switch" aria-checked="${show}" data-act="show"
-        title="Show or hide every resource (R)"><span class="ml-lbl rm-title">Resources</span><span class="ml-switch" aria-hidden="true"></span></button>
+        title="Mostrar u ocultar todos los recursos (R)"><span class="ml-lbl rm-title">Recursos</span><span class="ml-switch" aria-hidden="true"></span></button>
       <div class="rm-list${show ? "" : " off"}">
       ${groups.map((g) => {
         const k = g.types.filter((t) => isOn(t.id)).length;
@@ -170,8 +170,8 @@ export function createResourceMenu({ btn, area, w, state, hash, onChange }) {
       }).join("")}
       </div>
       <div class="rm-foot">
-        <button type="button" class="btn rm-btn" data-act="all"${show && n === allIds.length ? " disabled" : ""}>Select all</button>
-        <button type="button" class="btn rm-btn" data-act="none"${n === 0 ? " disabled" : ""}>Select none</button>
+        <button type="button" class="btn rm-btn" data-act="all"${show && n === allIds.length ? " disabled" : ""}>Todos</button>
+        <button type="button" class="btn rm-btn" data-act="none"${n === 0 ? " disabled" : ""}>Ninguno</button>
       </div>`;
     for (const box of pop.querySelectorAll("[data-mixed=true]")) box.indeterminate = true;
   }

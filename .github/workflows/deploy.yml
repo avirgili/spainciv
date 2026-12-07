@@ -24,15 +24,15 @@ jobs:
         with:
           python-version: "3.12"
 
-      # web/ without the dev pages, plus usaciv-source.zip (linked from the in-app help) → dist/usaciv/
+      # web/ without the dev pages, plus spainciv-source.zip (linked from the in-app help) → dist/spainciv/
       - name: Build site package
         run: |
           python -m pipeline package
-          touch dist/usaciv/.nojekyll
+          touch dist/spainciv/.nojekyll
 
       - uses: JamesIves/github-pages-deploy-action@v4
         with:
-          folder: dist/usaciv
+          folder: dist/spainciv
           branch: gh-pages
           clean-exclude: pr-preview/
           force: false

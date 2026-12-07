@@ -18,37 +18,39 @@ from .yields import YIELDS
 CURRENCY = "€"
 # map key: (Eurostat NUTS 3 aggregate, NACE part of it at NUTS 2 or None, label)
 SECTORS = {
-    "agriculture": ("A", None, "Agriculture, forestry & fishing"),
-    "manufacturing": ("B-E", None, "Industry: manufacturing, energy, water & mining"),
-    "construction": ("F", None, "Construction"),
-    "retail": ("G-J", "G-I", "Trade, transport, accommodation & food"),
-    "information": ("G-J", "J", "Information & communication"),
-    "finance": ("K-N", "K", "Finance & insurance"),
-    "real_estate": ("K-N", "L", "Real estate"),
-    "professional": ("K-N", "M_N", "Professional, scientific, technical & administrative services"),
-    "public_admin": ("O-U", "O-Q", "Public administration, education & health"),
-    "arts": ("O-U", "R-U", "Arts, entertainment & other services"),
+    "agriculture": ("A", None, "Agricultura, ganadería, silvicultura y pesca"),
+    "manufacturing": ("B-E", None, "Industria: manufacturas, energía, agua y minería"),
+    "construction": ("F", None, "Construcción"),
+    "retail": ("G-J", "G-I", "Comercio, transporte y hostelería"),
+    "information": ("G-J", "J", "Información y comunicaciones"),
+    "finance": ("K-N", "K", "Finanzas y seguros"),
+    "real_estate": ("K-N", "L", "Actividades inmobiliarias"),
+    "professional": ("K-N", "M_N", "Actividades profesionales, científicas, técnicas y administrativas"),
+    "public_admin": ("O-U", "O-Q", "Administración pública, educación y sanidad"),
+    "arts": ("O-U", "R-U", "Arte, ocio y otros servicios"),
 }
 INDUSTRIES = {k: label for k, (_, _, label) in SECTORS.items()}
 
-_SOURCE = ("Eurostat regional accounts: province (NUTS 3) workers by sector, split by the autonomous community's "
-           "shares where Eurostat only gives broad sectors; a city gets its province's figure × its share of the "
-           "province's population.")
+_SOURCE = ("Cuentas regionales de Eurostat: trabajadores por sector de cada provincia (NUTS 3), repartidos con las "
+           "proporciones de su comunidad autónoma donde Eurostat solo da grandes sectores; una ciudad recibe el dato de "
+           "su provincia × su parte de la población provincial.")
 _DESC = {
-    "food": "Workers in agriculture, forestry & fishing. " + _SOURCE,
-    "production": "Workers in industry (manufacturing, energy, water, mining) and construction. " + _SOURCE,
-    "gold": "Gross domestic product per year in current euros (Eurostat nama_10r_3gdp, by province). A city gets its "
-            "province's GDP × its share of the province's population.",
-    "science": "Workers in information & communication and in professional, scientific, technical & administrative "
-               "services. " + _SOURCE,
-    "culture": "Workers in arts, entertainment, recreation & other services (Eurostat R-U). " + _SOURCE,
+    "food": "Trabajadores de agricultura, ganadería, silvicultura y pesca. " + _SOURCE,
+    "production": "Trabajadores de la industria (manufacturas, energía, agua, minería) y la construcción. " + _SOURCE,
+    "gold": "Producto interior bruto anual en euros corrientes (Eurostat nama_10r_3gdp, por provincia). Una ciudad "
+            "recibe el PIB de su provincia × su parte de la población provincial.",
+    "science": "Trabajadores de información y comunicaciones y de actividades profesionales, científicas, técnicas y "
+               "administrativas. " + _SOURCE,
+    "culture": "Trabajadores de arte, ocio, entretenimiento y otros servicios (Eurostat R-U). " + _SOURCE,
 }
 _INDUSTRIES = {
     "food": ["agriculture"], "production": ["manufacturing", "construction"], "gold": [],
     "science": ["information", "professional"], "culture": ["arts"],
 }
 # Same keys, icons and colours as the US yields; "usd" is the money unit, shown in nation.json `currency`.
-YIELDS_ES = [{**y, "industries": _INDUSTRIES[y["key"]], "description": _DESC[y["key"]]} for y in YIELDS]
+_LABEL = {"food": "Comida", "production": "Producción", "gold": "Oro", "science": "Ciencia", "culture": "Cultura"}
+YIELDS_ES = [{**y, "label": _LABEL[y["key"]], "industries": _INDUSTRIES[y["key"]], "description": _DESC[y["key"]]}
+             for y in YIELDS]
 
 
 def common_year(eurostat: dict, dataset: str, nace=None) -> str:

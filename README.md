@@ -1,4 +1,27 @@
-# usaciv: the United States as a strategy game, built from real data
+# SpainCIV: España como juego de estrategia, con datos reales
+
+**En línea: [avirgili.github.io/spainciv](https://avirgili.github.io/spainciv/)**
+
+SpainCIV dibuja la España real como un mapa de estrategia 4X. Es una adaptación de **usaciv** (el proyecto original,
+descrito más abajo) que cambia Estados Unidos por España:
+
+- **Mapa:** la Península, Baleares, Ceuta y Melilla en hexágonos de 7 km (proyección Albers centrada en España), con
+  comunidades autónomas y provincias de Eurostat GISCO (NUTS 2024), relieve de ETOPO1, usos del suelo de CORINE Land
+  Cover 2018 (servicio del IGN) y ríos de Natural Earth.
+- **Ciudades:** los municipios de 50.000+ habitantes y todas las capitales de provincia y autonómicas (población LAU
+  2023 de Eurostat, posición de GeoNames).
+- **Economía:** PIB y empleo por sector de las cuentas regionales de Eurostat. Cada ciudad recibe los datos de su
+  provincia según su parte de la población (una estimación).
+
+Pendiente: Canarias, capas de infraestructuras, maravillas, recursos y lentes, y adaptar `pipeline check` a España.
+
+Para ejecutarlo: `uv run python -m pipeline serve` (http://127.0.0.1:8765). Para regenerar los datos:
+`uv run python -m pipeline all`. El país se elige en `pipeline/core/region.py` (`CIV_REGION=spain`, por defecto, o
+`usa`).
+
+---
+
+# usaciv: the United States as a strategy game, built from real data (the original project)
 
 **Live: [pablo-mayrgundter.github.io/usaciv](https://pablo-mayrgundter.github.io/usaciv/)** · Source code:
 [usaciv-source.zip](https://pablo-mayrgundter.github.io/usaciv/usaciv-source.zip) (also linked from the in-app help, `?`)

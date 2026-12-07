@@ -17,13 +17,13 @@ COUNTRY = "ES"
 class GiscoLau(Source):
     info = SourceInfo(
         id="gisco_lau",
-        title=f"Local administrative units (LAU) {YEAR}: municipalities and population",
+        title=f"Unidades administrativas locales (LAU) {YEAR}: municipios y población",
         publisher="Eurostat GISCO",
         homepage="https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units/local-administrative-units",
-        license="© EuroGeographics for the administrative boundaries; free reuse with attribution",
-        description=f"Every Spanish municipality with its {YEAR} population (Padrón continuo, as reported by INE to "
-        "Eurostat) and area. The largest municipalities become the cities on the map.",
-        used_for=["City population", "National population"],
+        license="© EuroGeographics por los límites administrativos; reutilización libre citando la fuente",
+        description=f"Todos los municipios de España con su población de {YEAR} (Padrón continuo, comunicado por el INE "
+        "a Eurostat) y su superficie. Los municipios más grandes son las ciudades del mapa.",
+        used_for=["Población de las ciudades", "Población de España"],
     )
 
     def fetch(self, force=False):

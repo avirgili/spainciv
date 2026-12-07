@@ -5,24 +5,24 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent |
 const MOD = isMac ? "⌘" : "Ctrl";
 
 const ROWS = [
-  ["Move", [
-    [["Drag", "←↑→↓", "WASD"], "Pan the map"],
-    [["Scroll", "+", "–"], "Zoom in and out"],
-    [["Double-click"], "Zoom in on a spot"],
-    [["Two fingers"], "Pinch to zoom, drag to pan (touch)"],
-    [["Minimap"], "Click or drag to jump"],
+  ["Moverse", [
+    [["Arrastrar", "←↑→↓", "WASD"], "Desplazar el mapa"],
+    [["Rueda", "+", "–"], "Acercar y alejar"],
+    [["Doble clic"], "Acercar a un punto"],
+    [["Dos dedos"], "Pellizcar para el zoom, arrastrar para moverse (táctil)"],
+    [["Minimapa"], "Clic o arrastrar para ir allí"],
   ]],
-  ["Explore", [
-    [["Click city"], "Open the city screen"],
-    [["Click land"], "Open that state"],
-    [["/", `${MOD} K`], "Search cities and states"],
-    [["L", "Shift L"], "Next / previous lens"],
-    [["Legend"], "Hover or drag the scale to show only that range"],
-    [["R"], "Show or hide resources (the Resources button picks which kinds)"],
+  ["Explorar", [
+    [["Clic en ciudad"], "Abrir la ficha de la ciudad"],
+    [["Clic en tierra"], "Abrir esa comunidad"],
+    [["/", `${MOD} K`], "Buscar ciudades y comunidades"],
+    [["L", "Mayús L"], "Lente siguiente / anterior"],
+    [["Leyenda"], "Pasar o arrastrar sobre la escala para ver solo ese rango"],
+    [["R"], "Mostrar u ocultar recursos (el botón Recursos elige cuáles)"],
   ]],
-  ["Panels", [
-    [["?"], "This help"],
-    [["Esc"], "Close help, search, Almanac, then the panel"],
+  ["Paneles", [
+    [["?"], "Esta ayuda"],
+    [["Esc"], "Cerrar la ayuda, la búsqueda, el Almanaque y luego el panel"],
   ]],
 ];
 
@@ -32,15 +32,16 @@ export function initHelp() {
   const card = modal.querySelector(".help-card");
   let restore = null;
   card.innerHTML = `
-    <button class="icon-btn help-close" data-close aria-label="Close help">${icon("close", "✕", { size: 13 })}</button>
-    <h2 id="help-title">${icon("help", "?", { size: 22 })}<span>Controls</span></h2>
+    <button class="icon-btn help-close" data-close aria-label="Cerrar la ayuda">${icon("close", "✕", { size: 13 })}</button>
+    <h2 id="help-title">${icon("help", "?", { size: 22 })}<span>Controles</span></h2>
     <div class="help-cols">${ROWS.map(([title, rows]) => `
       <section><h3>${title}</h3>${rows.map(([keys, what]) => `
         <div class="help-row"><span class="keys">${keys.map((k) => `<kbd>${k}</kbd>`).join("")}</span><span>${what}</span></div>`).join("")}
       </section>`).join("")}</div>
-    <p class="help-foot">Every number traces back to public data: open the <b>Almanac</b> for sources.
-      The link in the address bar always reopens this exact view.
-      Source code: <a href="usaciv-source.zip" download>usaciv-source.zip</a> (MIT; run it with uv, see its README).</p>`;
+    <p class="help-foot">Cada número sale de datos públicos: abre el <b>Almanaque</b> para ver las fuentes.
+      El enlace de la barra de direcciones siempre vuelve a abrir esta misma vista.
+      Código fuente: <a href="spainciv-source.zip" download>spainciv-source.zip</a> (MIT; se ejecuta con uv, ver su README).
+      SpainCIV es una adaptación a España de <a href="https://github.com/pablo-mayrgundter/usaciv" target="_blank" rel="noopener">usaciv</a>, creado por Andrej Karpathy.</p>`;
 
   const close = () => {
     if (modal.hidden) return;

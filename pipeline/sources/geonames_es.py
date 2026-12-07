@@ -19,13 +19,13 @@ COLS = ("id", "name", "ascii", "alt", "lat", "lon", "fclass", "fcode", "cc", "cc
 class GeonamesEs(Source):
     info = SourceInfo(
         id="geonames_es",
-        title="GeoNames gazetteer (Spain)",
+        title="Nomenclátor GeoNames (España)",
         publisher="GeoNames",
         homepage="https://www.geonames.org/",
         license="CC BY 4.0",
-        description="Populated places of Spain with their coordinates. Each city is drawn at the place that is its "
-        "municipality's seat (matched by INE municipality code), not at the centre of the municipal territory.",
-        used_for=["City positions"],
+        description="Núcleos de población de España con sus coordenadas. Cada ciudad se dibuja en la capital de su "
+        "municipio (emparejada por código INE), no en el centro del término municipal.",
+        used_for=["Posición de las ciudades"],
     )
 
     def fetch(self, force=False):

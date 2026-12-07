@@ -13,13 +13,13 @@ SCALE = REGION.ne_scale
 class NaturalEarth(Source):
     info = SourceInfo(
         id="natural_earth",
-        title=f"Natural Earth 1:{SCALE} (countries, lakes, rivers)",
+        title=f"Natural Earth 1:{SCALE} (países, lagos, ríos)",
         publisher="Natural Earth",
         homepage="https://www.naturalearthdata.com/",
-        license="Public domain",
-        description="Neighbouring countries (shown fogged), large lakes and major rivers. "
-        f"Files are pinned to the natural-earth-vector release {TAG}.",
-        used_for=["Foreign land (neighbouring countries)", "Lakes", "Rivers"],
+        license="Dominio público",
+        description="Países vecinos (con niebla), grandes lagos y ríos principales. "
+        f"Ficheros fijados a la versión {TAG} de natural-earth-vector.",
+        used_for=["Países vecinos", "Lagos", "Ríos"],
     )
 
     FILES = [f"ne_{SCALE}_admin_0_countries", f"ne_{SCALE}_lakes", f"ne_{SCALE}_rivers_lake_centerlines"]

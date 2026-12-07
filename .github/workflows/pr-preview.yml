@@ -27,8 +27,8 @@ jobs:
         if: github.event.action != 'closed'
         run: |
           python -m pipeline package
-          touch dist/usaciv/.nojekyll
+          touch dist/spainciv/.nojekyll
 
       - uses: rossjrw/pr-preview-action@v1.8.1
         with:
-          source-dir: dist/usaciv
+          source-dir: dist/spainciv

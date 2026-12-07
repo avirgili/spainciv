@@ -81,15 +81,15 @@ BY_COLOUR = {tuple(int(c[k:k + 2], 16) for k in (1, 3, 5)): code for code, (c, _
 class Corine(Source):
     info = SourceInfo(
         id="corine",
-        title=f"CORINE Land Cover {YEAR} (Spain)",
-        publisher="Copernicus / European Environment Agency; served by the Instituto Geográfico Nacional (IDEE)",
+        title=f"CORINE Land Cover {YEAR} (España)",
+        publisher="Copernicus / Agencia Europea de Medio Ambiente; servido por el Instituto Geográfico Nacional (IDEE)",
         homepage="https://www.idee.es/",
-        license="Free reuse with attribution (Copernicus Land Monitoring Service; © Instituto Geográfico Nacional)",
-        description=f"44 land-cover classes for Spain ({YEAR}), mapped by the IGN's INSPIRE land-cover service and "
-        f"read back from its standard CORINE colours on a {PX_DEG * 60:g} arc-minute grid (~0.8 km). Each CORINE class "
-        "is translated to its closest NLCD class (olive groves, vineyards and other crops count as cropland, dehesa "
-        "and pastures as pasture, matorral as scrub) so the map uses the same land-cover rules as the US map.",
-        used_for=["Hex land cover (biomes)", "Forest / cropland / developed shares"],
+        license="Reutilización libre citando la fuente (Copernicus Land Monitoring Service; © Instituto Geográfico Nacional)",
+        description=f"Las 44 clases de ocupación del suelo de España ({YEAR}), del servicio INSPIRE del IGN, "
+        f"recuperadas de sus colores estándar de CORINE en una rejilla de {PX_DEG * 60:g} minutos de arco (~0,8 km). "
+        "Cada clase se agrupa en un tipo de terreno del mapa (olivares, viñedos y demás cultivos como cultivos; "
+        "dehesas y prados como prados; matorral mediterráneo como matorral).",
+        used_for=["Tipo de terreno de cada hexágono", "Proporción de bosque, cultivo y suelo urbano"],
     )
 
     def fetch(self, force=False):

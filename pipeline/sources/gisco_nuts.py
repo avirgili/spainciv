@@ -29,13 +29,13 @@ ABBR = {
 class GiscoNuts(Source):
     info = SourceInfo(
         id="gisco_nuts",
-        title=f"NUTS {YEAR} boundaries, 1:3 million (autonomous communities & provinces)",
+        title=f"Límites NUTS {YEAR}, 1:3 millones (comunidades autónomas y provincias)",
         publisher="Eurostat GISCO",
         homepage="https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units/territorial-units-statistics",
-        license="© EuroGeographics for the administrative boundaries; free reuse with attribution",
-        description="Generalized outlines of Spain's autonomous communities (NUTS 2) and provinces (NUTS 3; the "
-        "Balearic and Canary Islands by island). Used to decide which community and province each hex belongs to.",
-        used_for=["Map: land vs. water", "Autonomous community borders", "Province lookup for lenses"],
+        license="© EuroGeographics por los límites administrativos; reutilización libre citando la fuente",
+        description="Contornos generalizados de las comunidades autónomas (NUTS 2) y provincias (NUTS 3; Baleares y "
+        "Canarias por islas). Deciden a qué comunidad y provincia pertenece cada hexágono.",
+        used_for=["Mapa: tierra y agua", "Fronteras de las comunidades", "Provincia de cada hexágono"],
     )
 
     LEVELS = {"states": 2, "counties": 3}

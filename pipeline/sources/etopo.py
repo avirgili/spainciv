@@ -18,13 +18,13 @@ FILE = f"etopo_lat{LAT[0]:g}_{LAT[1]:g}_lon{LON[0]:g}_{LON[1]:g}_stride{STRIDE}.
 class Etopo(Source):
     info = SourceInfo(
         id="etopo",
-        title="ETOPO1 global relief model",
+        title="Modelo global de relieve ETOPO1",
         publisher="NOAA National Centers for Environmental Information (via ERDDAP)",
         homepage="https://www.ncei.noaa.gov/products/etopo-global-relief-model",
-        license="Public domain (U.S. Government work)",
-        description=f"Land elevation and ocean depth, sampled every ~{1.85 * STRIDE:.0f} km. Each hex's relief (flat, hills, mountains, "
-        "peaks) comes from the mean and roughness (standard deviation) of the land samples inside it.",
-        used_for=["Relief (hills, mountains)", "Hill-shading", "Ocean depth"],
+        license="Dominio público (obra del Gobierno de EE. UU.)",
+        description=f"Altitud del terreno y profundidad del mar, con un punto cada ~{1.85 * STRIDE:.0f} km. El relieve de cada "
+        "hexágono (llano, colinas, montañas, cumbres) sale de la media y la rugosidad (desviación típica) de sus puntos.",
+        used_for=["Relieve (colinas, montañas)", "Sombreado", "Profundidad del mar"],
     )
 
     def fetch(self, force=False):

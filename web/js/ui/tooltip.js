@@ -30,7 +30,7 @@ export function showCellTooltip(mx, my, w, i, lens, showResources = true, resour
     lines.push(`${esc(county)}${esc(raw.states[o].name)}`);
     if (lens) lines.push(`${glyph(lens, 13)} ${esc(lens.name)}: <b>${formatLensValue(lens, lens.values[i])}</b>`);
   } else if (o === FOREIGN) {
-    lines.push(`<span class="muted">Beyond the borders (not mapped)</span>`);
+    lines.push(`<span class="muted">Fuera de las fronteras (sin datos)</span>`);
   }
   const keep = resourcePredicate(resourceFilter);
   const res = showResources && (keep ? w.resources?.byCell.get(i)?.filter(keep) : w.resources?.byCell.get(i));
@@ -44,8 +44,8 @@ export function showCellTooltip(mx, my, w, i, lens, showResources = true, resour
     }
     if (res.length > 4) lines.push(`<span class="muted">+${res.length - 4} more</span>`);
   }
-  if (city) lines.push(`<span class="muted">Click to open the city</span>`);
-  else if (o >= 0) lines.push(`<span class="muted">Click to open ${esc(raw.states[o].name)}</span>`);
+  if (city) lines.push(`<span class="muted">Clic para abrir la ciudad</span>`);
+  else if (o >= 0) lines.push(`<span class="muted">Clic para abrir ${esc(raw.states[o].name)}</span>`);
   show(mx, my, lines.join("<br>"));
 }
 
@@ -60,7 +60,7 @@ export function showHtmlTooltip(mx, my, content) {
 }
 
 export function showCityTooltip(mx, my, city) {
-  show(mx, my, `<b>${esc(city.full)}</b><br><span class="muted">Click to open the city</span>`);
+  show(mx, my, `<b>${esc(city.full)}</b><br><span class="muted">Clic para abrir la ciudad</span>`);
 }
 
 function show(mx, my, html) {

@@ -55,14 +55,14 @@ def jsonstat_series(doc: dict, keep) -> dict:
 class EurostatRegional(Source):
     info = SourceInfo(
         id="eurostat_regional",
-        title="Regional economic accounts and population (NUTS 2 and 3)",
+        title="Cuentas económicas regionales y población (NUTS 2 y 3)",
         publisher="Eurostat",
         homepage="https://ec.europa.eu/eurostat/web/regions/database",
-        license="Free reuse with attribution (© European Union, Eurostat)",
-        description="GDP at current prices by province (nama_10r_3gdp), employment by province in 6 broad sectors "
-        "(nama_10r_3empers), hours worked by autonomous community in 10 sectors (nama_10r_2emhrw), used to split the "
-        "provinces' broad sectors, and population by province on 1 January (demo_r_pjanaggr3).",
-        used_for=["Gold (GDP)", "Food, Production, Science and Culture (workers by sector)", "Economy panels"],
+        license="Reutilización libre citando la fuente (© Unión Europea, Eurostat)",
+        description="PIB a precios corrientes por provincia (nama_10r_3gdp), empleo por provincia en 6 grandes sectores "
+        "(nama_10r_3empers), horas trabajadas por comunidad autónoma en 10 sectores (nama_10r_2emhrw), que reparten los "
+        "grandes sectores de cada provincia, y población por provincia a 1 de enero (demo_r_pjanaggr3).",
+        used_for=["Oro (PIB)", "Comida, Producción, Ciencia y Cultura (trabajadores por sector)", "Paneles de economía"],
     )
 
     def _file(self, stem: str) -> str:
