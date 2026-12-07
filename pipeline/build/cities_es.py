@@ -2,22 +2,20 @@
 
 The US map's cities are metro areas; here a city is one municipality (Madrid, Móstoles and Getafe are three cities),
 since Spain has no metro-area statistics for every city. Each is drawn at its town (GeoNames seat), with its LAU
-population. The economy (employment, GDP, yields) comes in a later step, so those fields are null for now.
-Also writes nation.json with Spain's total population.
+population. Its economy (workers by sector, GDP, yields) is its province's × its share of the province's population
+(see economy_es.py). Also writes nation.json: Spain's population and economy, the yields and the sector names.
 """
 
 from __future__ import annotations
-
-import math
 
 from ..core.geo import MapProjection
 from ..core.hexgrid import HexGrid
 from ..core.region import REGION
 from ..core.store import load_interim, load_interim_payload, write_web
 from .cities import add_ranks, free_cell, nearest_land, ring_search
-from .yields import GDP_INDUSTRIES, INDUSTRY_LINES, YIELDS
+from .economy_es import CURRENCY, INDUSTRIES, YIELDS_ES, add, economy, provinces
 
-REQUIRES = ["_world", "gisco_lau", "geonames_es", REGION.boundaries]
+REQUIRES = ["_world", "gisco_lau", "geonames_es", "eurostat_regional", REGION.boundaries]
 PRODUCES = ["cities.json", "nation.json"]
 REGIONS = ("spain",)
 
@@ -63,6 +61,8 @@ def footprint(grid: HexGrid, world: dict, cell: int, population: int, claimed: s
 
 def build() -> None:
     world = load_interim("_world")
+    eurostat_payload = load_interim_payload("eurostat_regional")
+    prov_econ, emp_year, gdp_year = provinces(eurostat_payload["data"])
     lau_payload = load_interim_payload("gisco_lau")
     lau = lau_payload["data"]
     seats = load_interim("geonames_es")["seats"]
@@ -72,12 +72,6 @@ def build() -> None:
     owner = world["owner"]
     abbr_of = {s["fips"]: s["abbr"] for s in bounds["states"]}
     name_of_province = {c["geoid"]: c["name"] for c in bounds["counties"]}
-
-    empty_economy = {
-        "employed": None, "yields": {y["key"]: None for y in YIELDS}, "jobs": {k: None for k in INDUSTRY_LINES},
-        "median_income": None, "median_rent": None, "home_value": None, "unemployment": None, "rent_burden": None,
-        "gdp": None, "gdp_year": None,
-    }
 
     cities, off_map, no_seat = [], [], []
     for code, m in lau["municipalities"].items():
@@ -104,7 +98,6 @@ def build() -> None:
             "y": round(y, 1),
             "cell": cell,
             "population": m["population"],
-            **empty_economy,
             "growth": None,
             "growth_years": None,
             "counties": [],
@@ -116,12 +109,14 @@ def build() -> None:
     # and province come from the city's true position when it is on Spanish land, else from its banner cell.
     taken: set[int] = set()
     claimed: set[int] = set()
-    snapped, moved, shared = [], [], []
+    snapped, moved, shared, no_econ = [], [], [], []
     for c in cities:
         true_cell = c["cell"]
         cell = true_cell
         if owner[cell] < 0:
             cell = nearest_land(grid, owner, cell, c["x"], c["y"], -1)
+            if cell < 0:
+                raise ValueError(f"{c['name']}: no Spanish land within reach of its position")
             snapped.append(c["name"])
         state = owner[cell]
         if cell in taken:
@@ -141,6 +136,15 @@ def build() -> None:
         c["full"] = f"{c['full']} ({province})" if province and province != c["full"] else c["full"]
         c["footprint"] = footprint(grid, world, cell, c["population"], claimed)
         claimed.update(c["footprint"])
+        # Economy: the province's × the city's share of its population (same year as the LAU population).
+        prov = prov_econ.get(c["counties"][0]) if c["counties"] else None
+        if prov and prov["population"]:
+            share = min(1.0, c["population"] / prov["population"])
+        else:
+            prov, share = None, 0.0
+            no_econ.append(c["name"])
+        c.update(economy(prov, share, gdp_year))
+        c["economy_basis"] = {"province": c["counties"][0] if prov else None, "share": round(share, 4)}
     add_ranks(cities)
 
     print(f"    {len(cities)} cities ({sum(c['metro'] for c in cities)} with {MIN_POP:,}+ inhabitants, the rest capitals)")
@@ -150,21 +154,27 @@ def build() -> None:
         ("snapped off water/foreign cells", snapped),
         ("moved to a free neighbouring cell", moved),
         ("still sharing a cell", shared),
+        ("without a province economy", no_econ),
     ):
         if items:
             print(f"    {len(items)} {label}: {', '.join(items[:8])}{' …' if len(items) > 8 else ''}")
 
-    nation = {"population": sum(m["population"] for m in lau["municipalities"].values()), **empty_economy,
-              "growth": None, "growth_years": None}
+    total = {"population": 0, "employed": None, "jobs": {}, "gdp": None}
+    for prov in prov_econ.values():
+        total = add(total, prov)
+    nation = {"population": sum(m["population"] for m in lau["municipalities"].values()),
+              **economy(total, 1.0, gdp_year), "growth": None, "growth_years": None}
+    print(f"    Spain: {nation['employed']:,} workers ({emp_year}), GDP {CURRENCY}{nation['gdp'] / 1e9:,.0f} bn ({gdp_year})")
     write_web("cities.json", cities)
     write_web("nation.json", {
-        "vintage": lau_payload["vintage"],
+        "vintage": f"{lau_payload['vintage']}; Eurostat employment {emp_year}",
         "year": lau["year"],
-        "gdp_vintage": "",
+        "gdp_vintage": f"Eurostat nama_10r_3gdp, {gdp_year}",
+        "currency": CURRENCY,
         "nation": nation,
-        "yields": YIELDS,
-        "industries": {k: label for k, (_, label) in INDUSTRY_LINES.items()},
-        "gdp_industries": GDP_INDUSTRIES,
+        "yields": YIELDS_ES,
+        "industries": INDUSTRIES,
+        "gdp_industries": {},
     })
 
 

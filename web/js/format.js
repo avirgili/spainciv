@@ -8,8 +8,13 @@ export function compact(n) {
   return String(Math.round(n));
 }
 
-export const money = (n) => (n == null ? "–" : "$" + compact(n));
-export const dollars = (n) => (n == null ? "–" : "$" + Math.round(n).toLocaleString("en-US"));
+// The money symbol: "$" for the US map; nation.json `currency` sets another ("€" for Spain) at startup.
+export let CURRENCY = "$";
+export function setCurrency(symbol) {
+  if (symbol) CURRENCY = symbol;
+}
+export const money = (n) => (n == null ? "–" : CURRENCY + compact(n));
+export const dollars = (n) => (n == null ? "–" : CURRENCY + Math.round(n).toLocaleString("en-US"));
 export const int = (n) => (n == null ? "–" : Math.round(n).toLocaleString("en-US"));
 export const pct = (x, d = 1) => (x == null ? "–" : (x * 100).toFixed(d) + "%");
 

@@ -424,6 +424,23 @@ def build() -> None:
         owner[i], water[i] = o, LAND
     print(f"    {len(slivers)} sliver water hexes turned into land: {[i for i, _ in slivers]}")
 
+    # Territories smaller than a hex (Ceuta and Melilla, under 20 km² each) lose every hex to the majority rule.
+    # Each gets the hex at the centre of its largest outline, so every state has at least one hex.
+    has_hex = set(owner)
+    tiny = []
+    for k, s in enumerate(states):
+        if k in has_hex:
+            continue
+        ring = max(s["rings"], key=len)
+        lon = sum(p[0] for p in ring) / len(ring)
+        lat = sum(p[1] for p in ring) / len(ring)
+        i = grid.cell_at(*proj(lon, lat))
+        if i >= 0:
+            owner[i], water[i] = k, LAND
+            tiny.append(s["name"])
+    if tiny:
+        print(f"    {len(tiny)} states smaller than a hex given their centre hex: {', '.join(tiny)}")
+
     # --- counties for US cells -------------------------------------------------------------------
     county = [-1] * grid.size
     county_samples: list[list[int]] = [[] for _ in range(grid.size)]
@@ -454,7 +471,20 @@ def build() -> None:
         pool = same or valid
         county[i] = smp[0] if smp[0] in pool else Counter(pool).most_common(1)[0][0]
         off_state += not same
-    print(f"    {borrowed} US hexes borrowed a neighbour's county; {off_state} have no county in their own state")
+    # A state with a single county (Ceuta, Melilla, Madrid…) fills any hex still without one.
+    only_county = {}
+    for k, c in enumerate(counties):
+        only_county.setdefault(c["state_fips"], []).append(k)
+    filled = 0
+    for i in range(grid.size):
+        if owner[i] >= 0 and county[i] < 0:
+            ks = only_county.get(states[owner[i]]["fips"], [])
+            if len(ks) == 1:
+                county[i] = ks[0]
+                county_samples[i] = [ks[0]] * len(offsets)
+                filled += 1
+    print(f"    {borrowed} hexes borrowed a neighbour's county; {off_state} have no county in their own state; "
+          f"{filled} took their state's only county")
 
     # --- elevation, water depth classes and relief -------------------------------------------------
     elev = [0] * grid.size

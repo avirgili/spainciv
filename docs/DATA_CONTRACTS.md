@@ -105,6 +105,11 @@ A list sorted by population, descending:
 }
 ```
 
+* **Spain** (`pipeline/build/cities_es.py`): a city is a municipality (`id` = 5-digit INE code), `counties` is its
+  province's NUTS 3 code, `metro` is true for 50,000+ inhabitants (false: a smaller provincial capital), and the
+  economy is its province's (Eurostat) × its share of the province's population, recorded in
+  `"economy_basis": {"province": "ES300", "share": 0.4861}` (see `pipeline/build/economy_es.py`). Medians,
+  unemployment, `gdp_by_industry`, growth and `pop_series` are null for now.
 * **`footprint`**: the hexes that make up the metro on the map (City view). A US land cell (`owner >= 0`) belongs to
   a city when at least 4 of its 7 county samples (`_world.county_samples`) fall in the CBSA's member counties. The
   city's own `cell` is always included, even when it fails that test (a small metro, or a banner cell nudged away), so
@@ -176,6 +181,7 @@ Also, per state:
 {
   "vintage": "ACS 2025 1-year", "year": 2025,
   "gdp_vintage": "BEA CAGDP2, 2024",
+  "currency": "€",               // optional: symbol for money values (unit "usd" means "money"); "$" when absent
   "nation": { /* same economic shape as a city */ },
   "yields": [{"key": "food", "icon": "y-food", "emoji": "🌾", "label": "Food", "color": "#7fbf3f",
               "unit": "workers|usd", "description": "..."}],
