@@ -23,6 +23,7 @@ from .lenses import (AMENITIES_NOTE, COUNTY_LENSES, DISASTERS_NOTE, FAITH_CATEGO
 REQUIRES = ["_world", "census_gazetteer", "acs_5yr", "cbsa_delineation", "cities.json",
             "usrc_2020", "cdc_places", "fema_declarations"]
 PRODUCES = ["counties.json"]
+REGIONS = ("usa",)  # built from US federal statistics
 
 # Output key → lens id (lenses.COUNTY_LENSES); the lens supplies the formula and metadata.
 METRICS = {

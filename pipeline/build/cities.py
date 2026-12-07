@@ -24,6 +24,7 @@ from .yields import GDP_INDUSTRIES, INDUSTRY_LINES, YIELDS, bea_combos, economy,
 
 REQUIRES = ["_world", "census_gazetteer", "acs_1yr", "acs_5yr", "cbsa_delineation", "bea_gdp", "pep_population"]
 PRODUCES = ["cities.json", "nation.json"]
+REGIONS = ("usa",)  # built from US federal statistics
 
 NON_CONUS = {"AK", "HI", "PR"}
 CAPITAL_CBSA = "47900"  # Washington-Arlington-Alexandria, DC-VA-MD-WV

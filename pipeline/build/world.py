@@ -522,7 +522,7 @@ def build() -> None:
                 continue  # a corner clipped down to nothing
             pts = simplify(piece, 0.16 * HEX_RADIUS_KM)  # 4 km for 25 km hexes
             if len(pts) >= 2:
-                rivers.append({"name": name, "rank": rank, "pts": [round(v, 1) for p in pts for v in p]})
+                rivers.append({"name": name, "rank": int(rank), "pts": [round(v, 1) for p in pts for v in p]})
 
     cover_table = [{"id": 0, "key": "none", "name": "None", "rule": "Water, foreign land, or no NLCD land pixels."}] + [
         {"id": cid, "key": key, "name": name, "color": color, "nlcd": codes, "rule": rule}

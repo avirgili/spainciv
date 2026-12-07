@@ -6,7 +6,8 @@ A builder is any module in this package that defines:
     PRODUCES: list[str]   # "_name" interims and/or web/data file names it writes
     def build() -> None
 
-Optionally RUN_LAST = True (e.g. the catalog, which describes everything else).
+Optionally RUN_LAST = True (e.g. the catalog, which describes everything else), and REGIONS = ("usa",): the map
+regions (pipeline/core/region.py) the builder works for; without it a builder runs for every region.
 Modules without a `build` function (e.g. yields.py) are helpers, not builders.
 """
 
@@ -16,13 +17,16 @@ import importlib
 import pkgutil
 from types import ModuleType
 
+from ..core.region import REGION
+
 
 def _discover() -> dict[str, ModuleType]:
     mods = {}
     for m in pkgutil.iter_modules(__path__):
         mod = importlib.import_module(f"{__name__}.{m.name}")
         if callable(getattr(mod, "build", None)) and hasattr(mod, "PRODUCES"):
-            mods[m.name] = mod
+            if REGION.key in getattr(mod, "REGIONS", (REGION.key,)):
+                mods[m.name] = mod
     return mods
 
 

@@ -34,6 +34,7 @@ from ..core.store import load_interim, load_interim_payload, write_web
 
 REQUIRES = ["_world", "faf5", "census_boundaries", "cities.json", "infrastructure.json"]
 PRODUCES = ["trade.json"]
+REGIONS = ("usa",)  # built from US federal statistics
 
 TOP_N = 40
 MIN_KM = 250

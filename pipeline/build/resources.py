@@ -29,6 +29,7 @@ from ..core.store import load_interim, load_interim_payload, write_web
 REQUIRES = ["_world", "eia_860m", "eia_coal", "msha_mines", "eia_shale_plays", "census_boundaries",
             "cbsa_delineation", "cities.json"]
 PRODUCES = ["resources.json"]
+REGIONS = ("usa",)  # built from US federal statistics
 
 # --- thresholds (MW = net summer capacity) -------------------------------------
 PLANT_MIN = {"hydro": 250, "coal": 1000, "gas": 1500, "pumped_storage": 1000}  # single plants, by fuel

@@ -24,6 +24,7 @@ from ..core.store import load_interim, write_web
 
 REQUIRES = ["acs_1yr", "cities.json"]
 PRODUCES = ["citizens.json"]
+REGIONS = ("usa",)  # built from US federal statistics
 
 FIGURES = {"workforce": 20, "age": 10, "commute": 10}
 SPECIALIST_HIGH = 1.5

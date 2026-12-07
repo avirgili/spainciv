@@ -28,6 +28,7 @@ from ..core.store import load_interim, load_interim_payload, write_web
 REQUIRES = ["_world", "mirta", "dmdc_personnel", "oldcc_spending", "acs_5yr", "census_boundaries",
             "cbsa_delineation", "cities.json"]
 PRODUCES = ["military.json"]
+REGIONS = ("usa",)  # built from US federal statistics
 
 COMPONENTS = [
     {"id": "army", "name": "Army", "codes": ["usa"]},

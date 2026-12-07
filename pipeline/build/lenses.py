@@ -22,6 +22,7 @@ from .disasters import county_declarations
 
 REQUIRES = ["_world", "census_gazetteer", "acs_5yr", "usrc_2020", "cdc_places", "fema_declarations"]
 PRODUCES = ["lenses.json"]
+REGIONS = ("usa",)  # built from US federal statistics
 
 GROUPS = [
     {"id": "people", "name": "People"},

@@ -25,6 +25,7 @@ from .yields import YIELDS, economy, gdp_profile
 
 REQUIRES = ["_world", "census_boundaries", "acs_1yr", "bea_gdp", "pep_population", "resources.json"]
 PRODUCES = ["states.json"]
+REGIONS = ("usa",)  # built from US federal statistics
 
 MIN_LABEL_KM, MAX_LABEL_KM = 14.0, 110.0  # suggested font height range, map km
 

@@ -31,6 +31,7 @@ from ..core.store import load_interim, load_interim_payload, write_web
 REQUIRES = ["_world", "natural_earth_roads", "natural_earth", "usace_ports", "faa_airports", "census_boundaries",
             "cbsa_delineation", "cities.json"]
 PRODUCES = ["infrastructure.json"]
+REGIONS = ("usa",)  # built from US federal statistics
 
 SAMPLE_KM = 4.0
 MAJOR_MAX_SCALERANK = 6
