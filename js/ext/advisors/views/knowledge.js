@@ -26,9 +26,9 @@ export function mount(ctx) {
   };
 
   el.insertAdjacentHTML("beforeend", tiles([
-    { label: "Science workers", value: count3(usSci), sub: `${pct(usShare)} of the employed`, color: sci?.color },
-    { label: "Degree holders", value: pct(wavg("bachelors")), sub: "adults 25+, BA or higher" },
-    { label: "Broadband", value: pct(wavg("broadband")), sub: "of homes subscribe" },
+    { label: "Trabajadores de ciencia", value: count3(usSci), sub: `el ${pct(usShare)} de los ocupados`, color: sci?.color },
+    { label: "Titulados superiores", value: pct(wavg("bachelors")), sub: "aún sin datos de España" },
+    { label: "Banda ancha", value: pct(wavg("broadband")), sub: "aún sin datos de España" },
   ]));
 
   // --- the map: degrees by default (the scatter's x axis), or the Science yield's share by metro ----------------
@@ -38,22 +38,22 @@ export function mount(ctx) {
   const picker = mapPicker(ctx, mapRow, {
     value: counties ? "bachelors" : "science",
     options: [
-      ...(counties ? [{ value: "bachelors", label: "Degrees", lens: () => "bachelors" }] : []),
-      { value: "science", label: "Science jobs", lens: () => scienceLens(data) },
-      ...(counties ? [{ value: "broadband", label: "Broadband", lens: () => "broadband" }] : []),
-      { value: "terrain", label: "Terrain", lens: () => null },
+      ...(counties ? [{ value: "bachelors", label: "Titulados", lens: () => "bachelors" }] : []),
+      { value: "science", label: "Empleo en ciencia", lens: () => scienceLens(data) },
+      ...(counties ? [{ value: "broadband", label: "Banda ancha", lens: () => "broadband" }] : []),
+      { value: "terrain", label: "Terreno", lens: () => null },
     ],
   });
 
   // --- science yield --------------------------------------------------------------------------------------------
-  const sBody = section(el, { title: "The Science yield", note: `${esc(sci?.description || "Workers in professional, scientific & technical services and information.")} Metros of ${count3(METRO_MIN)}+ people for the share ranking.` });
+  const sBody = section(el, { title: "El rendimiento de Ciencia", note: `${esc(sci?.description || "")} En la clasificación por proporción, ciudades de ${count3(METRO_MIN)}+ habitantes.` });
   const sHost = document.createElement("div");
   let mode = "share";
-  segmented(sBody, { label: "Rank by", value: mode, options: [{ value: "share", label: "Share of jobs" }, { value: "abs", label: "Most workers" }], onChange: (v) => { mode = v; drawSci(); } });
+  segmented(sBody, { label: "Ordenar por", value: mode, options: [{ value: "share", label: "Parte del empleo" }, { value: "abs", label: "Más trabajadores" }], onChange: (v) => { mode = v; drawSci(); } });
   const sMap = document.createElement("button");
   sMap.type = "button";
   sMap.className = "adv-mini";
-  sMap.textContent = "Colour the map by science jobs";
+  sMap.textContent = "Colorear el mapa por empleo en ciencia";
   sMap.addEventListener("click", () => picker.set("science"));
   sBody.querySelector(".adv-seg")?.after(sMap);
   sBody.appendChild(sHost);
@@ -62,7 +62,7 @@ export function mount(ctx) {
     sHost.innerHTML = "";
     const list = mode === "abs" ? topBy(metros.rows, (r) => r.v.y_science, { n: 12 }) : topBy(metros.rows, share, { n: 12, min: METRO_MIN });
     barList(sHost, {
-      rank: true, ariaLabel: "Science leaders",
+      rank: true, ariaLabel: "Líderes en ciencia",
       rows: list.map((x) => ({ key: x.r.key, label: x.r.name, sub: mode === "abs" ? pct(share(x.r)) : `×${(share(x.r) / usShare).toFixed(2)} U.S.`, value: x.v, text: mode === "abs" ? count3(x.v) : pct(x.v), color: sci?.color, row: x.r })),
       onHover: (r) => link.hover(r ? rowsHighlight(metros, [r.row]) : null),
       onClick: (r) => metros.focus(r.row),
@@ -71,7 +71,7 @@ export function mount(ctx) {
   drawSci();
 
   if (!counties) {
-    el.insertAdjacentHTML("beforeend", `<p class="adv-empty pad">counties.json is not built, so the county charts are missing.</p>`);
+    el.insertAdjacentHTML("beforeend", `<p class="adv-empty pad">Los gráficos por provincia aún no están disponibles para España (falta counties.json).</p>`);
     el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["acs_1yr"], []));
     return {};
   }
@@ -142,9 +142,9 @@ export function mount(ctx) {
   });
 
   el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["acs_1yr", "acs_5yr"], [
-    "Science workers are counted where they live (ACS), not where they work, and cover whole industries (a law firm's receptionist counts; a hospital's researcher does not).",
+    "Los trabajadores de ciencia son los de los sectores de información y comunicaciones y de actividades profesionales, científicas y técnicas (Eurostat): cuentan sectores enteros, no profesiones.",
     `Degrees and broadband are ${esc(data.countyVintage)} county figures; metro values here are population-weighted roll-ups of their counties.`,
-    "The Science jobs map colours metro and micro areas only (grey hexes are outside them), because the yields come from 1-year ACS data that skip small places.",
+    "El mapa de empleo en ciencia colorea solo las ciudades (los hexágonos grises quedan fuera de ellas).",
     "Broadband means any paid subscription, including a phone data plan: it measures access at home, not speed.",
     ...(data.countiesOffMap ? [`${int(data.countiesOffMap)} of the smallest counties are smaller than one hex, so selecting them outlines nothing on the map.`] : []),
   ]));

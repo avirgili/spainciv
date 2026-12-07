@@ -25,6 +25,33 @@ export const IMG_H = 900;
 export const CAPTION_H = 118;
 const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
 const SANS = '-apple-system, "Segoe UI", system-ui, sans-serif';
+/** The emblem's compass rose (as in index.html): four long gold points, four short pale ones, a red hub. */
+function compassRose(ctx, x, y, r) {
+  const k = r / 26;
+  const poly = (pts, fill) => {
+    ctx.beginPath();
+    pts.forEach(([px, py], i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, x + px * k, y + py * k));
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+  for (const [sx, sy] of [[1, -1], [1, 1], [-1, 1], [-1, -1]]) poly([[12 * sx, 12 * sy], [3.5 * sx, 0], [0, 3.5 * sy]], "#f3dc9a");
+  // Each cardinal point: [tip, lit side, shaded side], as the LONG / LONG_SHADE paths of the SVG emblem.
+  for (const [tip, lit, dark] of [
+    [[0, -26], [5, -5], [-5, -5]], [[26, 0], [5, 5], [5, -5]], [[0, 26], [-5, 5], [5, 5]], [[-26, 0], [-5, -5], [-5, 5]],
+  ]) {
+    poly([tip, lit, [0, 0]], "#f8d34a");
+    poly([tip, dark, [0, 0]], "#c9961a");
+  }
+  ctx.beginPath();
+  ctx.arc(x, y, 3 * k, 0, Math.PI * 2);
+  ctx.fillStyle = "#aa151b";
+  ctx.fill();
+  ctx.lineWidth = 1.2 * k;
+  ctx.strokeStyle = "#f8d34a";
+  ctx.stroke();
+}
+
 const CREDIT = "Datos: Eurostat, IGN/Copernicus (CORINE), NOAA, GeoNames, Natural Earth";
 
 async function copyText(text) {
@@ -103,13 +130,13 @@ export function composeImage(info, { height = IMG_H } = {}) {
   ctx.fill();
   ctx.beginPath();
   ctx.arc(ex, cy, 28, 0, Math.PI * 2);
-  ctx.fillStyle = "#c9a45c";
+  ctx.fillStyle = "#f1bf00";
   ctx.fill();
   ctx.beginPath();
   ctx.arc(ex, cy, 24.5, 0, Math.PI * 2);
-  ctx.fillStyle = "#2a4d8f";
+  ctx.fillStyle = "#aa151b";
   ctx.fill();
-  star(ctx, ex, cy + 1, 14, 6, "#f8f0d8");
+  compassRose(ctx, ex, cy, 24);
 
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#ecd08e";

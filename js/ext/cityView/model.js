@@ -29,8 +29,8 @@ export const industryIcon = (k) => `i-${k === "government" ? "public_admin" : k}
 
 // Land-use groups shown as a hex's "tile yield" (world.json pct keys → group). Cover ids give the map colour.
 export const LAND = [
-  { key: "built", label: "Built-up", icon: "l-developed", cover: 9, keys: ["developed"] },
-  { key: "farm", label: "Farmland", icon: "l-farmland", cover: 7, keys: ["crop", "pasture"] },
+  { key: "built", label: "Urbano", icon: "l-developed", cover: 9, keys: ["developed"] },
+  { key: "farm", label: "Cultivos", icon: "l-farmland", cover: 7, keys: ["crop", "pasture"] },
   { key: "forest", label: "Forest", icon: "l-forest", cover: 3, keys: ["forest"] },
   { key: "open", label: "Open land", icon: null, cover: 4, keys: ["grass", "shrub", "wetland"] },
 ];

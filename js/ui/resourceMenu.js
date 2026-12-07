@@ -142,7 +142,7 @@ export function createResourceMenu({ btn, area, w, state, hash, onChange }) {
     const label = !on ? "hidden" : n === allIds.length ? "all shown" : `${n} of ${allIds.length} kinds shown`;
     btn.setAttribute("aria-label", `Recursos (${label})`);
     const badge = on && n < allIds.length ? `<b class="ml-count">${n}</b>` : "";
-    btn.innerHTML = `${glyph({ icon: "resources", emoji: "⛏️" }, 15)}<span>Resources</span>${badge}`;
+    btn.innerHTML = `${glyph({ icon: "resources", emoji: "⛏️" }, 15)}<span>Recursos</span>${badge}`;
   }
 
   function render() {
