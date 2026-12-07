@@ -82,7 +82,7 @@ export function mount(ctx) {
   dCtl.className = "adv-row";
   dBody.appendChild(dCtl);
   let level = "counties";
-  segmented(dCtl, { label: "Places", value: level, options: [{ value: "counties", label: "Counties" }, { value: "metros", label: "Metros" }], onChange: (v) => { level = v; drawDeg(); } });
+  segmented(dCtl, { label: "Lugares", value: level, options: [{ value: "counties", label: "Provincias" }, { value: "metros", label: "Ciudades" }], onChange: (v) => { level = v; drawDeg(); } });
   const lv = () => data.levels[level];
   const inc = (r) => (level === "counties" ? r.v.income : r.v.median_income);
   const bbDom = robustDomain(counties.rows.map((r) => r.v.broadband), 0.02) || [0.7, 0.95];

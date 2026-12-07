@@ -1,5 +1,6 @@
-// Commerce advisor ("Master of Trade"): FAF5 freight routes between zones (trade.json), the busiest ports and airports
-// and the road and rail network (infrastructure.json).
+// Commerce advisor ("Master of Trade"): freight routes between zones (trade.json: FAF5 values for the USA, EPTMC
+// tonnes between communities for Spain), the busiest ports and airports and the road and rail network
+// (infrastructure.json).
 import { esc, fin, el as mk, withAlpha } from "../core/util.js";
 import { int, pct, money, count3, signedPct } from "../core/fmt.js";
 import { barList, shareBar, stackedBars, swatchLegend, sizeLegend } from "../core/charts.js";
@@ -12,6 +13,9 @@ import { frameBox, focusPoint } from "../core/frame.js";
 const MODE_COLOR = { truck: "#d9a457", rail: "#a3acb8", water: "#4f9ad6", air: "#c9a0e0", multiple: "#8fcbb8", pipeline: "#b0703e", other: "#9a9aa8" };
 const PORT_COLOR = "#4f9ad6", AIR_COLOR = "#e6cf86";
 const MUSD = 1e6; // trade.json values are million dollars
+// A route's size and its text: money where trade.json has it (USA), else thousand tonnes (Spain).
+const size = (r) => r?.value_musd ?? r?.tons_k ?? 0;
+const tonsText = (kt) => (fin(kt) ? `${count3(kt * 1000)} t` : "–");
 
 export async function mount(ctx) {
   const { app, el, link, data } = ctx;
@@ -27,12 +31,19 @@ export async function mount(ctx) {
 
   // --- headline -------------------------------------------------------------------------------------------------
   const nm = trade?.national_musd || {};
+  const nk = trade?.national_kt || null; // Spain: tonnes, no values
+  const byValue = !nk;
+  const vText = (x) => (byValue ? money(x * MUSD) : tonsText(x));
   const topPort = infra?.ports?.[0], topAir = infra?.airports?.[0];
   el.insertAdjacentHTML("beforeend", tiles([
-    { label: "Mercancías interiores", value: fin(nm.domestic) ? money(nm.domestic * MUSD) : "–", sub: `${esc(trade?.vintage || "")} · por valor` },
+    byValue
+      ? { label: "Mercancías interiores", value: fin(nm.domestic) ? money(nm.domestic * MUSD) : "–", sub: `${esc(trade?.vintage || "")} · por valor` }
+      : { label: "Mercancías por carretera", value: tonsText(nk.all), sub: `${tonsText(nk.between)} entre comunidades · ${esc(trade?.year ?? "")}` },
     { label: "Puerto con más tráfico", value: topPort ? `${count3(topPort.tons)} t` : "–", sub: topPort ? topPort.name : "" },
     { label: "Aeropuerto con más tráfico", value: topAir ? count3(topAir.enplanements) : "–", sub: topAir ? `${topAir.id}, pasajeros ${topAir.year}` : "" },
-  ]) + (trade ? `<p class="adv-callout">Freight values are model estimates from the Freight Analysis Framework, in current dollars: what moves between places, not what each place produces. Imports ${money(nm.import * MUSD)} and exports ${money(nm.export * MUSD)} are counted separately.</p>` : ""));
+  ]) + (trade ? (byValue
+    ? `<p class="adv-callout">Los valores son estimaciones del modelo Freight Analysis Framework, en dólares corrientes: lo que se mueve entre lugares, no lo que produce cada uno. Las importaciones (${money(nm.import * MUSD)}) y exportaciones (${money(nm.export * MUSD)}) se cuentan aparte.</p>`
+    : `<p class="adv-callout">Toneladas que mueven en un año los camiones pesados españoles, según la comunidad donde se cargan y donde se descargan (Encuesta Permanente de Transporte de Mercancías por Carretera). Tres de cada cuatro toneladas no salen de su comunidad. España no publica el valor en euros de estas mercancías.</p>`) : ""));
 
   // --- trade routes ---------------------------------------------------------------------------------------------
   let routes = [], zoneById = new Map(), routeCells = new Map(), overlayOff = null;
@@ -49,15 +60,15 @@ export async function mount(ctx) {
       return { ...r, key: `${r.a}-${r.b}`, label: `${zName(r.a)} ⇄ ${zName(r.b)}`, pts, path2d: smoothPath(pts) };
     });
     routes.forEach((r) => { for (const c of r.path || []) { if (!routeCells.has(c)) routeCells.set(c, []); routeCells.get(c).push(r); } });
-    for (const list of routeCells.values()) list.sort((a, b) => b.value_musd - a.value_musd);
-    const vMax = Math.max(1, ...routes.map((r) => r.value_musd));
+    for (const list of routeCells.values()) list.sort((a, b) => size(b) - size(a));
+    const vMax = Math.max(1, ...routes.map(size));
 
-    const rBody = section(el, { title: "Trade routes", kicker: esc(trade.vintage || ""), note: `${esc(trade.rule || "")}` });
+    const rBody = section(el, { title: "Rutas comerciales", kicker: esc(trade.vintage || ""), note: `${esc(trade.rule || "")}` });
     // Mode mix of the routes, value-weighted.
     const modeTot = {};
-    for (const r of routes) for (const [m, s] of Object.entries(r.modes || {})) modeTot[m] = (modeTot[m] || 0) + (s || 0) * r.value_musd;
-    const modeParts = (trade.modes || []).map((m) => ({ key: m.id, label: m.name, value: modeTot[m.id] || 0, color: MODE_COLOR[m.id] || "#999", text: money((modeTot[m.id] || 0) * MUSD) })).filter((p) => p.value > 0);
-    rBody.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">How the ${routes.length} routes' freight moves (by value)</h4>`);
+    for (const r of routes) for (const [m, s] of Object.entries(r.modes || {})) modeTot[m] = (modeTot[m] || 0) + (s || 0) * size(r);
+    const modeParts = (trade.modes || []).map((m) => ({ key: m.id, label: m.name, value: modeTot[m.id] || 0, color: MODE_COLOR[m.id] || "#999", text: vText(modeTot[m.id] || 0) })).filter((p) => p.value > 0);
+    rBody.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Cómo viajan las mercancías de las ${routes.length} rutas (${byValue ? "por valor" : "por toneladas"})</h4>`);
     const modeBar = shareBar(rBody, {
       parts: modeParts,
       onHover: (p) => { api.modeHot = p ? p.key : null; redraw(); },
@@ -72,7 +83,7 @@ export async function mount(ctx) {
     const rHost = mk("div");
     rBody.appendChild(rHost);
     rBody.appendChild(rDetail);
-    rBody.insertAdjacentHTML("beforeend", `<p class="adv-note">${esc(trade.path_note || "")} Line width follows value; colour, the main mode (pipeline dashed).</p>${swatchLegend((trade.modes || []).filter((m) => modeTot[m.id] > 0).map((m) => ({ label: m.name, color: MODE_COLOR[m.id] })))}`);
+    rBody.insertAdjacentHTML("beforeend", `<p class="adv-note">${esc(trade.path_note || "")} El grosor de la línea sigue ${byValue ? "el valor" : "las toneladas"}; el color, el modo principal${byValue ? " (tubería, discontinua)" : ""}.</p>${swatchLegend((trade.modes || []).filter((m) => modeTot[m.id] > 0).map((m) => ({ label: m.name, color: MODE_COLOR[m.id] })))}`);
 
     const routeHighlight = (r) => {
       const za = zoneById.get(r.a), zb = zoneById.get(r.b);
@@ -89,10 +100,11 @@ export async function mount(ctx) {
       const vis = visibleRoutes();
       rHost.innerHTML = "";
       routeBars = barList(rHost, {
-        rank: !st.mode && !st.zone, ariaLabel: "Largest freight routes", max: vMax,
+        rank: !st.mode && !st.zone, ariaLabel: "Mayores rutas de mercancías", max: vMax,
         rows: vis.map((r) => ({
-          key: r.key, label: r.label, value: r.value_musd, text: money(r.value_musd * MUSD), color: MODE_COLOR[r.top_mode],
-          sub: `${modeName.get(r.top_mode) || r.top_mode} · ${comm[r.top_commodity] || "–"}`, full: `#${r.rank} ${zoneById.get(r.a)?.name || r.a} ⇄ ${zoneById.get(r.b)?.name || r.b}`,
+          key: r.key, label: r.label, value: size(r), text: vText(size(r)), color: MODE_COLOR[r.top_mode],
+          sub: byValue ? `${modeName.get(r.top_mode) || r.top_mode} · ${comm[r.top_commodity] || "–"}`
+            : `${zName(r.a)} → ${tonsText(r.tons_ab_k)} · ${zName(r.b)} → ${tonsText(r.tons_ba_k)}`, full: `#${r.rank} ${zoneById.get(r.a)?.name || r.a} ⇄ ${zoneById.get(r.b)?.name || r.b}`,
         })),
         selected: st.route?.key,
         onHover: (row) => {
@@ -102,9 +114,9 @@ export async function mount(ctx) {
         },
         onClick: (row) => selectRoute(routes.find((x) => x.key === row.key)),
       });
-      fRow.innerHTML = (st.mode ? `<span class="adv-fchip">Mode: <b>${esc(modeName.get(st.mode) || st.mode)}</b><button type="button" data-clear-mode aria-label="Clear the mode filter">✕</button></span>` : "")
-        + (st.zone ? `<span class="adv-fchip">Zone: <b>${esc(zName(st.zone))}</b> · ${vis.length} routes<button type="button" data-clear-zone aria-label="Clear the zone filter">✕</button></span>` : "");
-      if (!vis.length) rHost.innerHTML = `<p class="adv-empty">None of the ${routes.length} largest routes${st.zone ? " touches this zone" : ""}${st.mode ? " goes mainly by this mode" : ""}.</p>`;
+      fRow.innerHTML = (st.mode ? `<span class="adv-fchip">Modo: <b>${esc(modeName.get(st.mode) || st.mode)}</b><button type="button" data-clear-mode aria-label="Quitar el filtro de modo">✕</button></span>` : "")
+        + (st.zone ? `<span class="adv-fchip">${byValue ? "Zona" : "Comunidad"}: <b>${esc(zName(st.zone))}</b> · ${vis.length} rutas<button type="button" data-clear-zone aria-label="Quitar el filtro de zona">✕</button></span>` : "");
+      if (!vis.length) rHost.innerHTML = `<p class="adv-empty">Ninguna de las ${routes.length} mayores rutas${st.zone ? (byValue ? " toca esta zona" : " toca esta comunidad") : ""}${st.zone && st.mode ? " y" : ""}${st.mode ? " va sobre todo por este modo" : ""}.</p>`;
       modeBar.setSelected(st.mode);
       redraw();
     };
@@ -140,20 +152,29 @@ export async function mount(ctx) {
       const parts = Object.entries(r.modes || {}).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]);
       rDetail.innerHTML = `<div class="adv-card-detail">
         <h4 class="adv-h4">#${r.rank} ${esc(zoneById.get(r.a)?.name || r.a)} ⇄ ${esc(zoneById.get(r.b)?.name || r.b)}</h4>
-        ${tiles([
-          { label: "Value", value: money(r.value_musd * MUSD), sub: "both directions" },
-          { label: "Weight", value: `${count3(r.tons_k * 1000)} t`, sub: "short tons" },
-          { label: "Distance", value: `${int(r.dist_km)} km`, sub: `${count3(r.tmiles_m * 1e6)} ton-miles` },
+        ${byValue ? tiles([
+          { label: "Valor", value: money(r.value_musd * MUSD), sub: "los dos sentidos" },
+          { label: "Peso", value: `${count3(r.tons_k * 1000)} t`, sub: "toneladas cortas" },
+          { label: "Distancia", value: `${int(r.dist_km)} km`, sub: `${count3(r.tmiles_m * 1e6)} toneladas-milla` },
+        ]) : tiles([
+          { label: "Toneladas", value: tonsText(r.tons_k), sub: "los dos sentidos, en un año" },
+          { label: `${esc(zName(r.a))} →`, value: tonsText(r.tons_ab_k), sub: `hacia ${esc(zName(r.b))}` },
+          { label: `${esc(zName(r.b))} →`, value: tonsText(r.tons_ba_k), sub: `hacia ${esc(zName(r.a))}` },
         ])}
-        <p class="adv-note"><b>By mode:</b> ${parts.map(([m, s]) => `${esc(modeName.get(m) || m)} ${pct(s)}`).join(" · ")}. <b>Largest commodity:</b> ${esc(comm[r.top_commodity] || "–")} (among each zone pair's top five).</p>
-        <button type="button" class="adv-mini" data-unpin>Close</button></div>`;
+        ${byValue
+          ? `<p class="adv-note"><b>Por modo:</b> ${parts.map(([m, s]) => `${esc(modeName.get(m) || m)} ${pct(s)}`).join(" · ")}. <b>Mercancía principal:</b> ${esc(comm[r.top_commodity] || "–")} (entre las cinco primeras de cada par de zonas).</p>`
+          : `<p class="adv-note">${int(r.dist_km)} km en línea recta entre ${esc(metros.byKey.get(zoneById.get(r.a)?.anchor?.city)?.name || zName(r.a))} y ${esc(metros.byKey.get(zoneById.get(r.b)?.anchor?.city)?.name || zName(r.b))}. Todo por carretera, en camiones pesados españoles.</p>`}
+        <button type="button" class="adv-mini" data-unpin>Cerrar</button></div>`;
       rDetail.querySelector("[data-unpin]").addEventListener("click", () => selectRoute(st.route));
     }
 
     // Zones table.
-    const zBody = section(el, {
-      title: "Freight zones",
-      note: "FAF splits the country into metro areas and the rest of each state. Value of freight that starts or ends in each zone (domestic), plus its trade with other countries. Hover to outline a zone's cities; click to see its routes and partners.",
+    const zBody = section(el, byValue ? {
+      title: "Zonas de mercancías",
+      note: "FAF divide el país en áreas metropolitanas y el resto de cada estado. Valor de las mercancías que empiezan o acaban en cada zona, más su comercio con otros países. Pasa el ratón para resaltar sus ciudades; haz clic para ver sus rutas y socios.",
+    } : {
+      title: "Comunidades",
+      note: "Toneladas que se cargan y descargan dentro de cada comunidad, las que envía y recibe de las demás, y todo lo que se carga en ella. Pasa el ratón para resaltar sus ciudades; haz clic para ver sus rutas y sus socios.",
     });
     const zoneHighlight = (z) => {
       const cells = new Set();
@@ -161,15 +182,24 @@ export async function mount(ctx) {
       if (!cells.size && z.anchor?.cell != null) cells.add(z.anchor.cell);
       return { cells, cities: z.anchor?.city ? new Set([z.anchor.city]) : undefined, label: z.name };
     };
+    // Each zone's three numbers: inside it, to and from the others, and a third (foreign trade, or all it loads).
+    const zt = (z) => {
+      if (byValue) {
+        const t = z.totals_musd;
+        return t ? { within: t.within, other: t.other_zones, third: (t.import || 0) + (t.export || 0) } : {};
+      }
+      const t = z.totals_kt;
+      return t ? { within: t.within, other: (t.shipped || 0) + (t.received || 0), third: t.loaded } : {};
+    };
     const zones = (trade.zones || []).map((z) => ({ ...z, key: z.id }));
     zTable = createTable(zBody, {
-      caption: "FAF freight zones", rank: true, maxHeight: 260, search: "Search zones",
+      caption: byValue ? "Zonas de mercancías FAF" : "Comunidades autónomas", rank: true, maxHeight: 260, search: byValue ? "Buscar zonas" : "Buscar comunidades",
       searchText: (z) => `${z.name} ${(z.states || []).join(" ")}`,
       columns: [
-        { key: "name", label: "Zone", align: "l", width: "minmax(0,1.9fr)", value: (z) => z.short || z.name, html: (z) => `${esc(z.short || z.name)} <span class="sub">${esc((z.states || []).join("–"))}</span>`, tip: (z) => z.name },
-        { key: "within", label: "Within", value: (z) => z.totals_musd?.within, text: (z) => money((z.totals_musd?.within ?? NaN) * MUSD), title: "Freight that starts and ends inside the zone" },
-        { key: "other", label: "To & from zones", short: "To & from other zones", value: (z) => z.totals_musd?.other_zones, text: (z) => money((z.totals_musd?.other_zones ?? NaN) * MUSD), bar: { max: Math.max(...zones.map((z) => z.totals_musd?.other_zones || 0), 1), color: "rgba(47,164,184,.3)" } },
-        { key: "foreign", label: "Imports + exports", short: "Foreign trade", value: (z) => (z.totals_musd ? (z.totals_musd.import || 0) + (z.totals_musd.export || 0) : null), text: (z) => (z.totals_musd ? money(((z.totals_musd.import || 0) + (z.totals_musd.export || 0)) * MUSD) : "–"), hideBelow: 380 },
+        { key: "name", label: byValue ? "Zona" : "Comunidad", align: "l", width: "minmax(0,1.9fr)", value: (z) => z.short || z.name, html: (z) => `${esc(z.short || z.name)} <span class="sub">${esc((z.states || []).join("–"))}</span>`, tip: (z) => z.name },
+        { key: "within", label: "Dentro", value: (z) => zt(z).within, text: (z) => (fin(zt(z).within) ? vText(zt(z).within) : "–"), title: byValue ? "Mercancías que empiezan y acaban dentro de la zona" : "Toneladas cargadas y descargadas dentro de la comunidad" },
+        { key: "other", label: byValue ? "Con otras zonas" : "Con otras", short: byValue ? "Con otras zonas" : "Con otras comunidades", value: (z) => zt(z).other, text: (z) => (fin(zt(z).other) ? vText(zt(z).other) : "–"), bar: { max: Math.max(...zones.map((z) => zt(z).other || 0), 1), color: "rgba(47,164,184,.3)" }, title: byValue ? undefined : "Enviadas a otras comunidades más recibidas de ellas" },
+        { key: "foreign", label: byValue ? "Import. + export." : "Cargado", short: byValue ? "Comercio exterior" : "Todo lo cargado", value: (z) => zt(z).third ?? null, text: (z) => (fin(zt(z).third) ? vText(zt(z).third) : "–"), hideBelow: 380 },
       ],
       rows: zones, sort: { key: "other", dir: "desc" },
       onHover: (z) => link.hover(z ? zoneHighlight(z) : null),
@@ -181,11 +211,12 @@ export async function mount(ctx) {
       const z = st.zone ? zoneById.get(st.zone) : null;
       if (!z) { zDetail.innerHTML = ""; return; }
       zDetail.innerHTML = `<div class="adv-card-detail"><h4 class="adv-h4">${esc(z.name)}</h4>
-        <p class="adv-note">${z.kind === "rest_of_state" ? "The rest of the state outside its FAF metro zones. " : ""}${int(z.counties)} counties on the map · cities: ${(z.cities || []).slice(0, 6).map((id) => esc(metros.byKey.get(id)?.name || id)).join(", ") || "none on the map"}${(z.cities || []).length > 6 ? "…" : ""}</p>
-        <h4 class="adv-h4">Top partners (any state)</h4><div class="adv-zp"></div></div>`;
+        <p class="adv-note">${z.kind === "rest_of_state" ? "El resto del estado fuera de sus zonas metropolitanas. " : ""}${fin(z.counties) ? `${int(z.counties)} condados en el mapa · ` : ""}ciudades: ${(z.cities || []).slice(0, 6).map((id) => esc(metros.byKey.get(id)?.name || id)).join(", ") || "ninguna en el mapa"}${(z.cities || []).length > 6 ? "…" : ""}${z.totals_note ? ` · ${esc(z.totals_note)}` : ""}</p>
+        <h4 class="adv-h4">${byValue ? "Principales socios (cualquier estado)" : "Principales socios por carretera"}</h4><div class="adv-zp"></div></div>`;
+      if (!(z.partners || []).length) zDetail.querySelector(".adv-zp").innerHTML = `<p class="adv-empty">${byValue ? "Sin socios." : "Sus mercancías con la Península van por mar: la encuesta de carretera no las cuenta."}</p>`;
       barList(zDetail.querySelector(".adv-zp"), {
-        compact: true, ariaLabel: "Top partner zones",
-        rows: (z.partners || []).map(([id, v, m]) => ({ key: id, label: zoneById.get(id)?.name || `Zone ${id} (off the map)`, value: v, text: money(v * MUSD), sub: modeName.get(m) || m, color: MODE_COLOR[m] })),
+        compact: true, ariaLabel: "Principales socios",
+        rows: (z.partners || []).map(([id, v, m]) => ({ key: id, label: zoneById.get(id)?.name || `Zona ${id} (fuera del mapa)`, value: v, text: vText(v), sub: byValue ? modeName.get(m) || m : "", color: MODE_COLOR[m] })),
         onHover: (row) => { const pz = row ? zoneById.get(row.key) : null; link.hover(pz ? zoneHighlight(pz) : null); },
         onClick: (row) => { if (zoneById.has(row.key)) setZone(row.key); },
       });
@@ -207,7 +238,7 @@ export async function mount(ctx) {
         if (!tradeLayerOn()) {
           for (const r of vis) {
             if (r === hot) continue;
-            const wpx = 1.2 + 4.5 * Math.sqrt(r.value_musd / vMax);
+            const wpx = 1.2 + 4.5 * Math.sqrt(size(r) / vMax);
             const faded = api.modeHot && r.top_mode !== api.modeHot;
             ctx2.setLineDash(r.top_mode === "pipeline" ? [6 / s, 4 / s] : []);
             ctx2.strokeStyle = "rgba(10,8,4,.55)";
@@ -220,7 +251,7 @@ export async function mount(ctx) {
         }
         if (hot) {
           ctx2.setLineDash([]);
-          const wpx = 2.5 + 5 * Math.sqrt(hot.value_musd / vMax);
+          const wpx = 2.5 + 5 * Math.sqrt(size(hot) / vMax);
           ctx2.strokeStyle = "rgba(10,8,4,.9)";
           ctx2.lineWidth = (wpx + 4) / s;
           ctx2.stroke(hot.path2d);
@@ -353,9 +384,14 @@ export async function mount(ctx) {
   }
 
   el.insertAdjacentHTML("beforeend", sourcesHtml(data, [...(trade?.sources || []), ...(infra?.sources || [])], [
-    "FAF values are model estimates for 2024 in current dollars and thousand short tons; zones are whole metro areas or the rest of a state, so a route between two cities stands for everything moving between their regions.",
-    "Routes count only flows between zones in different states; the drawn line follows mapped highways as a drawing aid (FAF assigns no route). Pipeline routes carry crude oil or gas.",
-    "Rest-of-state zones are drawn from their largest city, though the flow comes from the whole region.",
+    ...(trade && !trade.national_kt ? [
+      "Los valores de FAF son estimaciones del modelo en dólares corrientes y miles de toneladas cortas; las zonas son áreas metropolitanas enteras o el resto de un estado, así que una ruta entre dos ciudades representa todo lo que se mueve entre sus regiones.",
+      "Las rutas solo cuentan flujos entre zonas de estados distintos; la línea sigue las autopistas del mapa como ayuda para dibujar (FAF no asigna camino). Las rutas por tubería llevan petróleo o gas.",
+    ] : []),
+    ...(trade?.national_kt ? [
+      "La encuesta cuenta los camiones pesados españoles (más de 3,5 t); no incluye los camiones extranjeros, el tren ni el barco. Cada comunidad cuenta entera, así que una ruta entre dos ciudades representa todo lo que se mueve entre sus comunidades.",
+      "Los flujos con Baleares, Canarias, Ceuta y Melilla no son significativos por carretera: van por mar y la encuesta los deja fuera.",
+    ] : []),
     "Toneladas de mercancías y pasajeros de Eurostat. Los puertos se dibujan en la localidad que les da nombre.",
     "Las carreteras y el tren de Natural Earth son dibujo, no estadística: un trazado antiguo y simplificado que no distingue la alta velocidad.",
   ]));

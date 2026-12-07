@@ -14,7 +14,7 @@ from ..core.store import load_interim, load_interim_payload, write_web
 from .economy_es import provinces
 from .lenses import percentile_domain
 
-REQUIRES = ["_world", "eurostat_regional", "ine_epa_paro", "ine_adrh", "gisco_lau"]
+REQUIRES = ["_world", "eurostat_regional", "ine_epa_paro", "ine_adrh", "gisco_lau", "mivau_vivienda"]
 PRODUCES = ["lenses.json"]
 REGIONS = ("spain",)
 
@@ -79,6 +79,17 @@ def build() -> None:
             a[0] += inc["per_person"] * m["population"]
             a[1] += m["population"]
     income = {g: s / w for code, (s, w) in acc.items() if w for g in PROVINCE_NUTS3.get(code, ())}
+    # Housing (MIVAU): rent = the province's municipal medians weighted by dwellings let; home value = a 90 m² home
+    # at the province's appraised price per m².
+    housing = load_interim_payload("mivau_vivienda")["data"]
+    racc: dict[str, list] = {}
+    for code, r in housing["rent"].items():
+        if r["count"]:
+            a = racc.setdefault(code[:2], [0.0, 0])
+            a[0] += r["rent"] * r["count"]
+            a[1] += r["count"]
+    rent = {g: s / w for code, (s, w) in racc.items() if w for g in PROVINCE_NUTS3.get(code, ())}
+    home = {g: v * 90 for code, v in housing["appraisal_eur_m2"].items() for g in PROVINCE_NUTS3.get(code, ())}
 
     pct = world["pct"]
 
@@ -110,6 +121,16 @@ def build() -> None:
              "good", ["#2a1a05", "#5c3a0c", "#94631a", "#c99432", "#ecc865", "#fff3c4"], "eurostat_regional",
              f"Producto interior bruto de cada provincia en {gdp_year} ÷ su población (Eurostat). Se cuenta donde se "
              "produce: las provincias con mucha industria o turismo y poca población salen altas.", per_hex(gdp_pc, 0)),
+        lens("rent", "prosperity", "Alquiler", "l-homeownership", "🔑", "alquiler mensual mediano, €", "usd",
+             "linear", "bad", ["#0f1a2a", "#1f3b5c", "#3a6a8f", "#6aa1b8", "#b0d4d6", "#f1f7ef"], "mivau_vivienda",
+             f"Alquiler mensual de las viviendas alquiladas de cada provincia ({housing['rent_year']}): las medianas "
+             "de sus municipios ponderadas por viviendas alquiladas (Ministerio de Vivienda, SERPAVI, a partir de "
+             "las declaraciones de la renta).", per_hex(rent, 0)),
+        lens("home", "prosperity", "Valor de la vivienda", "l-home", "🏠", "€ por una vivienda de 90 m²", "usd",
+             "linear", "neutral", ["#1d0f12", "#4a1f2a", "#7d3a45", "#b36a5e", "#e0a77e", "#fbe8c8"],
+             "mivau_vivienda",
+             f"Valor de una vivienda tipo de 90 m² al valor tasado medio de la vivienda libre de cada provincia "
+             f"({housing['appraisal_period']}, Ministerio de Vivienda).", per_hex(home, -2)),
         lens("forest", "land", "Bosque", "l-forest", "🌲", "parte del suelo", "pct", "linear", "neutral",
              ["#0b1f0f", "#14401c", "#1f6b2b", "#3a9443", "#7fc07a", "#d5efcd"], "corine",
              "Parte del suelo de cada hexágono cubierta de bosque (CORINE Land Cover 2018).", land("forest")),

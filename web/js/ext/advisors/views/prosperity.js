@@ -17,12 +17,12 @@ export function mount(ctx) {
 
   el.insertAdjacentHTML("beforeend", tiles([
     { label: "Renta media", value: dollars(n.median_income), sub: "por hogar" },
-    { label: "Vivienda (valor)", value: money(n.home_value), sub: `${(n.home_value / n.median_income).toFixed(1)}× la renta` },
+    { label: "Vivienda de 90 m²", value: money(n.home_value), sub: `${(n.home_value / n.median_income).toFixed(1)}× la renta · alquiler ${dollars(n.median_rent)}/mes` },
     { label: "Paro", value: pct(n.unemployment), sub: "EPA, media de 4 trimestres" },
   ]));
 
   // --- income vs home value -------------------------------------------------------------------------------------
-  const aBody = section(el, { title: "Lo que cuesta una vivienda", note: "Valor de la vivienda frente a la renta por hogar. Las líneas discontinuas marcan 3, 5 y 8 años de renta: por encima, la vivienda es menos asequible. Aún no hay valores de vivienda para España, así que el gráfico sale vacío." });
+  const aBody = section(el, { title: "Lo que cuesta una vivienda", note: "Valor de la vivienda frente a la renta por hogar. Las líneas discontinuas marcan 3, 5 y 8 años de renta: por encima, la vivienda es menos asequible. El valor es el de una vivienda tipo de 90 m² al valor tasado de la provincia, así que todas las ciudades de una provincia comparten valor y se diferencian por su renta." });
   const aCtl = document.createElement("div");
   aCtl.className = "adv-row";
   aBody.appendChild(aCtl);
@@ -63,7 +63,7 @@ export function mount(ctx) {
   const affTable = createTable(aBody, {
     caption: "Vivienda frente a renta", rank: true, maxHeight: 260, rows: [], search: "Buscar lugares",
     columns: [
-      { key: "name", label: "Place", align: "l", value: (r) => r.name, html: (r) => `${esc(r.name)} <span class="sub">${esc(r.sub)}</span>` },
+      { key: "name", label: "Lugar", align: "l", value: (r) => r.name, html: (r) => `${esc(r.name)} <span class="sub">${esc(r.sub)}</span>` },
       { key: "inc", label: "Renta", value: inc, text: (r) => money(inc(r)) },
       { key: "home", label: "Vivienda", value: (r) => r.v.home_value, text: (r) => money(r.v.home_value) },
       { key: "ratio", label: "Relación", value: (r) => ratioOf(r), html: (r) => fin(ratioOf(r)) ? `<span class="dot" style="background:${ratioColor(ratioOf(r))}"></span>×${ratioOf(r).toFixed(1)}` : "–" },
@@ -122,8 +122,8 @@ export function mount(ctx) {
   }
 
   // --- rent -----------------------------------------------------------------------------------------------------
-  const rBody = section(el, { title: "Esfuerzo del alquiler por ciudad", note: `Alquiler × 12 ÷ renta por hogar, en ciudades de ${count3(METRO_MIN)}+ habitantes. Aún no hay alquileres para España, así que la lista sale vacía.` });
-  const rentRows = (list) => list.map((x) => ({ key: x.r.key, label: x.r.name, sub: `${dollars(x.r.v.median_rent)}/mo`, value: x.v, text: pct(x.v), row: x.r }));
+  const rBody = section(el, { title: "Esfuerzo del alquiler por ciudad", note: `Alquiler mensual mediano × 12 ÷ renta media por hogar, en ciudades de ${count3(METRO_MIN)}+ habitantes (Ministerio de Vivienda e INE).` });
+  const rentRows = (list) => list.map((x) => ({ key: x.r.key, label: x.r.name, sub: `${dollars(x.r.v.median_rent)}/mes`, value: x.v, text: pct(x.v), row: x.r }));
   const rOpts = { onHover: (r) => link.hover(r ? rowsHighlight(metros, [r.row]) : null), onClick: (r) => metros.focus(r.row) };
   const hi = topBy(metros.rows, (r) => r.v.rent_burden, { n: 10, min: METRO_MIN });
   const lo = topBy(metros.rows, (r) => r.v.rent_burden, { n: 5, min: METRO_MIN, asc: true });
@@ -150,17 +150,19 @@ export function mount(ctx) {
     const o = { max, onHover: (r) => link.hover(r ? rowsHighlight(lvU, [r.row]) : null), onClick: (r) => lvU.focus(r.row) };
     uHost.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Más alto</h4>`);
     barList(uHost, { ...o, rows: mk(high) });
-    uHost.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Lowest</h4>`);
+    uHost.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Más bajo</h4>`);
     barList(uHost, { ...o, rows: mk(low) });
   }
   drawU();
 
-  el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["acs_1yr", "acs_5yr"], [
+  el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["acs_1yr", "acs_5yr", "mivau_vivienda"], [
     `Fuentes: ${esc(data.vintage)}. El paro de cada ciudad es el de su provincia; la renta, la de su propio municipio.`,
-    "Todavía no hay datos de precio de la vivienda ni de alquiler para España (el INE no los publica por municipio).",
+    "El alquiler es la mediana de las viviendas alquiladas de cada municipio según las declaraciones de la renta de los caseros (SERPAVI): no incluye los alquileres no declarados.",
+    "El valor de la vivienda es una vivienda tipo de 90 m² al valor tasado medio de la provincia: no hay datos abiertos por municipio, así que todas las ciudades de una provincia comparten valor.",
+    "El esfuerzo del alquiler divide entre la renta media de todos los hogares, no solo la de los que alquilan.",
     "La renta es la renta neta media por hogar del Atlas de Distribución de Renta del INE, a partir de datos tributarios.",
     "La EPA es una encuesta: en las provincias pequeñas su margen de error es grande.",
-    ...(data.countiesOffMap ? [`${int(data.countiesOffMap)} of the smallest counties are smaller than one hex, so selecting them outlines nothing on the map.`] : []),
+    ...(data.countiesOffMap ? [`${int(data.countiesOffMap)} de las provincias más pequeñas no llegan a un hexágono, así que al seleccionarlas no se marca nada en el mapa.`] : []),
   ]));
 
   return {

@@ -335,6 +335,8 @@ def check(web_dir: Path) -> list[tuple[str, str]]:
             out.append(("FAIL", f"trade.json lacks '{k}'"))
     if out:
         return out
+    if "faf5" not in doc["sources"]:
+        return [("NOTE", "trade.json is not built from FAF (checked by its own builder)")]
     if doc["version"] != 1:
         out.append(("FAIL", f"trade.json version {doc['version']!r} (expected 1)"))
     wpath = Path(web_dir) / "world.json"

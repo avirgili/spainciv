@@ -133,7 +133,7 @@ function citizens(m) {
       ${row("unemployment", "😐", "Paro", c.unemployment, n.unemployment, (x) => pct(x), "low")}
       ${row("l-income", "💵", "Renta media por hogar", c.median_income, n.median_income, dollars, "high")}
       ${row("l-homeownership", "🔑", "Alquiler mediano / mes", c.median_rent, n.median_rent, dollars, null)}
-      ${row("l-home", "🏠", "Valor mediano de la vivienda", c.home_value, n.home_value, dollars, null)}
+      ${row("l-home", "🏠", "Valor de la vivienda (90 m², provincia)", c.home_value, n.home_value, dollars, null)}
       ${row(null, "⚖️", "Esfuerzo del alquiler (alquiler ÷ renta)", c.rent_burden, n.rent_burden, (x) => pct(x), "low")}
     </div>
     <div class="cv-legend-tiles">${tileLegend(m)}<p>${tilesNote}</p></div>

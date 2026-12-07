@@ -4,7 +4,9 @@ The US map's cities are metro areas; here a city is one municipality (Madrid, M�
 since Spain has no metro-area statistics for every city. Each is drawn at its town (GeoNames seat), with its LAU
 population. Its economy (workers by sector, GDP, yields) is its province's × its share of the province's population
 (see economy_es.py); its unemployment rate is its province's (INE EPA), its household income its own municipality's
-(INE ADRH) and its growth its own population change (LAU). Also writes nation.json: Spain's population and economy, the yields and the sector names.
+(INE ADRH) and its growth its own population change (LAU). Housing (MIVAU): the municipality's median monthly rent
+(SERPAVI), the rent burden (rent × 12 ÷ household income) and the value of a typical 90 m² home at its province's
+appraised price per m² (there is no municipal figure). Also writes nation.json: Spain's population and economy, the yields and the sector names.
 """
 
 from __future__ import annotations
@@ -16,12 +18,14 @@ from ..core.store import load_interim, load_interim_payload, write_web
 from .cities import add_ranks, free_cell, nearest_land, ring_search
 from .economy_es import CURRENCY, INDUSTRIES, YIELDS_ES, add, economy, provinces
 
-REQUIRES = ["_world", "gisco_lau", "geonames_es", "eurostat_regional", "ine_epa_paro", "ine_adrh", REGION.boundaries]
+REQUIRES = ["_world", "gisco_lau", "geonames_es", "eurostat_regional", "ine_epa_paro", "ine_adrh", "mivau_vivienda",
+            REGION.boundaries]
 GROWTH_CAP = 0.25  # |growth| above this is not believable for a municipality of this size: left null
 PRODUCES = ["cities.json", "nation.json"]
 REGIONS = ("spain",)
 
 MIN_POP = 50_000
+TYPICAL_HOME_M2 = 90  # the "vivienda tipo" of the Banco de España's and INE's housing-effort indicators
 NATIONAL_CAPITAL = "28079"  # Madrid
 # INE codes of the provincial capitals and the regional capitals that are not one (Santiago de Compostela, Mérida).
 CAPITALS = {
@@ -71,6 +75,9 @@ def build() -> None:
     paro = paro_payload["data"]["rates"]
     adrh_payload = load_interim_payload("ine_adrh")
     income = adrh_payload["data"]["municipalities"]
+    housing_payload = load_interim_payload("mivau_vivienda")
+    housing = housing_payload["data"]
+    rents, appraisal = housing["rent"], housing["appraisal_eur_m2"]
     years = [lau["growth_from"], lau["year"]]
     before_key = f"population_{lau['growth_from']}"
 
@@ -163,6 +170,15 @@ def build() -> None:
         c["median_income"] = income.get(c["id"], {}).get("per_household")  # the municipality's own mean
         if c["unemployment"] is None or c["median_income"] is None:
             no_social.append(c["name"])
+        rent = rents.get(c["id"])
+        c["median_rent"] = round(rent["rent"]) if rent else None
+        c["rent_burden"] = (round(rent["rent"] * 12 / c["median_income"], 4)
+                            if rent and c["median_income"] else None)
+        m2 = appraisal.get(c["id"][:2])
+        c["home_value"] = round(m2 * TYPICAL_HOME_M2, -2) if m2 else None
+        c["housing_basis"] = {"rent_year": housing["rent_year"], "rent_kind": rent["kind"] if rent else None,
+                              "rent_count": rent["count"] if rent else None, "eur_m2": m2,
+                              "appraisal_period": housing["appraisal_period"]}
     add_ranks(cities)
 
     print(f"    {len(cities)} cities ({sum(c['metro'] for c in cities)} with {MIN_POP:,}+ inhabitants, the rest capitals)")
@@ -190,13 +206,22 @@ def build() -> None:
               "growth": growth(pop_now, pop_before), "growth_years": years}
     nation["unemployment"] = paro.get("00")
     nation["median_income"] = round(sum(v * w for v, w in weighted) / sum(w for _, w in weighted))
+    # Spain's rent: the municipal medians weighted by the dwellings let (SERPAVI has no national median).
+    let = [(r["rent"], r["count"]) for r in rents.values() if r["count"]]
+    nation["median_rent"] = round(sum(v * w for v, w in let) / sum(w for _, w in let))
+    nation["rent_burden"] = round(nation["median_rent"] * 12 / nation["median_income"], 4)
+    nation["home_value"] = round(appraisal["00"] * TYPICAL_HOME_M2, -2) if appraisal.get("00") else None
     print(f"    Spain: {nation['employed']:,} workers ({emp_year}), GDP {CURRENCY}{nation['gdp'] / 1e9:,.0f} bn ({gdp_year}), "
           f"unemployment {nation['unemployment']:.1%}, income {CURRENCY}{nation['median_income']:,}/household, "
           f"growth {nation['growth']:+.1%} ({years[0]}-{years[1]})")
     write_web("cities.json", cities)
     write_web("nation.json", {
         "vintage": f"{lau_payload['vintage']}; empleo de Eurostat ({emp_year}); paro: {paro_payload['vintage']}; "
-                   f"{adrh_payload['vintage']}",
+                   f"{adrh_payload['vintage']}; {housing_payload['vintage']}",
+        "housing_note": f"Alquiler: mediana mensual de las viviendas alquiladas del municipio (SERPAVI "
+                        f"{housing['rent_year']}). Valor de la vivienda: una vivienda tipo de {TYPICAL_HOME_M2} m² al "
+                        f"valor tasado medio de la provincia ({housing['appraisal_period']}); no hay dato por "
+                        f"municipio. Esfuerzo del alquiler: alquiler × 12 ÷ renta media por hogar.",
         "year": lau["year"],
         "gdp_vintage": f"Eurostat, PIB de {gdp_year}",
         "currency": CURRENCY,
