@@ -280,9 +280,9 @@ button.chip:hover { background: rgba(201,164,92,.2); }
 .cp-foot a { color: var(--gold); cursor: pointer; }
 
 /* ---------- lenses ---------- */
-/* left: 266px keeps the area clear of the 252px-wide minimap; it never overlaps it. */
+/* The minimap is at the top left, so the lens area may take the whole bottom edge. */
 #lens-area {
-  position: fixed; left: calc(266px + var(--dock-left, 0px)); right: calc(12px + var(--dock-right, 0px)); bottom: 12px; z-index: 11; pointer-events: none;
+  position: fixed; left: calc(12px + var(--dock-left, 0px)); right: calc(12px + var(--dock-right, 0px)); bottom: 12px; z-index: 11; pointer-events: none;
   display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
 }
 #lens-area > * { pointer-events: auto; }
@@ -409,7 +409,8 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
 }
 
 /* ---------- minimap ---------- */
-#minimap-wrap { position: fixed; left: calc(12px + var(--dock-left, 0px)); bottom: 12px; z-index: 11; padding: 5px; }
+/* Top-left, under the top bar: the bottom-left corner of the map holds the Canarias inset. */
+#minimap-wrap { position: fixed; left: calc(12px + var(--dock-left, 0px)); top: 52px; z-index: 11; padding: 5px; }
 #minimap { display: block; cursor: pointer; border-radius: 3px; touch-action: none; }
 .minimap-toggle { display: none; }
 
@@ -525,7 +526,7 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
   .lens-picker { width: auto; margin: 0 8px; max-height: 60vh; }
   .lp-body { grid-template-columns: 1fr; }
 
-  #minimap-wrap { display: none; bottom: 64px; left: 8px; }
+  #minimap-wrap { display: none; top: auto; bottom: 64px; left: 8px; }
   body.minimap-on #minimap-wrap { display: block; }
   .minimap-toggle {
     display: grid; place-items: center; position: fixed; left: 8px; bottom: 60px; z-index: 11; width: 38px; height: 38px; padding: 0;

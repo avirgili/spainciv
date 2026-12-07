@@ -21,7 +21,7 @@ PRODUCES = ["_world", "world.json"]
 HEX_RADIUS_KM = REGION.hex_radius_km
 MARGIN_KM = REGION.margin_km
 # Parts of the country left off the map: AK, HI and the territories; Canarias (outside the Spanish window).
-EXCLUDE = {"02", "15", "60", "66", "69", "72", "78", "ES70"}
+EXCLUDE = {"02", "15", "60", "66", "69", "72", "78"}
 
 # Cell owner codes (besides state index >= 0)
 WATER, FOREIGN = -1, -2
@@ -273,9 +273,18 @@ def land_cover_from_nlcd(nlcd, grid, proj, owner, cover, pct) -> None:
 
         def to_grid(x, y):
             return albers(*proj.inverse(x, y))
-    rows, legend = nlcd["rows"], nlcd["legend"]
-    x0, dx, y0, dy = nlcd["x0"], nlcd["dx"], nlcd["y0"], nlcd["dy"]
-    ncols, nrows = nlcd["cols"], len(rows)
+    legend = nlcd["legend"]
+    # The main grid, then any extra grids (an inset's own window, e.g. Canarias) for points outside it.
+    grids = [(g["rows"], g["x0"], g["dx"], g["y0"], g["dy"], g["cols"], len(g["rows"]))
+             for g in [nlcd, *nlcd.get("extra", [])]]
+
+    def sample(ex, ey):
+        for rows, x0, dx, y0, dy, ncols, nrows in grids:
+            c, r = round((ex - x0) / dx), round((ey - y0) / dy)
+            if 0 <= c < ncols and 0 <= r < nrows:
+                return rows[r][c]
+        return None
+
     lattice = hex_lattice(HEX_RADIUS_KM, COVER_STEP_KM)
     no_cover = 0
     for i in range(grid.size):
@@ -284,10 +293,9 @@ def land_cover_from_nlcd(nlcd, grid, proj, owner, cover, pct) -> None:
         cx, cy = grid.center(*grid.col_row(i))
         counts: Counter = Counter()
         for ox, oy in lattice:
-            ex, ey = to_grid(cx + ox, cy + oy)
-            c, r = round((ex - x0) / dx), round((ey - y0) / dy)
-            if 0 <= c < ncols and 0 <= r < nrows:
-                counts[rows[r][c]] += 1
+            ch = sample(*to_grid(cx + ox, cy + oy))
+            if ch is not None:
+                counts[ch] += 1
         counts = Counter({legend[ch]: n for ch, n in counts.items()})
         land = sum(n for code, n in counts.items() if code not in (0, 11))
         cover[i] = dominant_cover(counts, land)
@@ -310,15 +318,18 @@ def build() -> None:
     counties = [c for c in bounds["counties"] if c["state_fips"] not in EXCLUDE]
     counties.sort(key=lambda c: c["geoid"])
 
-    # Projection: fit the country's outline with a margin.
-    probe = MapProjection(0, 0, 0)
+    # Projection: fit the country's outline (its insets in their boxes) with a margin.
+    probe = MapProjection(0, 0, 0)  # map km = (Albers x, -Albers y)
     xs, ys = [], []
     for s in states:
         for ring in s["rings"]:
             for lon, lat in ring:
-                x, y = probe._albers(lon, lat)
+                x, y = probe(lon, lat)
                 xs.append(x)
-                ys.append(y)
+                ys.append(-y)
+    for b in probe.inset_boxes():  # the whole box, frame included, is on the map
+        xs += [b["x0"], b["x1"]]
+        ys += [-b["y0"], -b["y1"]]
     proj = MapProjection(min(xs), max(ys), MARGIN_KM)
     width = max(xs) - min(xs) + 2 * MARGIN_KM
     height = max(ys) - min(ys) + 2 * MARGIN_KM
@@ -339,9 +350,14 @@ def build() -> None:
     samples_land = [[] for _ in range(grid.size)]  # land altitudes, for the peak height and the valley-floor test
     below_sea = [0] * grid.size  # ETOPO samples below 0 m ...
     below_sum = [0.0] * grid.size  # ... and their altitude sum
+    skipped_in_box = 0
     for lat, lon, alt in zip(etopo["lat"], etopo["lon"], etopo["alt"]):
-        i = grid.cell_at(*proj(lon, lat))
+        x, y = proj(lon, lat)
+        i = grid.cell_at(x, y)
         if i < 0:
+            continue
+        if proj.window_of(lon, lat) < 0 and proj.inset_at(x, y) >= 0:
+            skipped_in_box += 1  # real sea under an inset's box: the box shows the inset instead
             continue
         if alt < 0:
             below_sea[i] += 1
@@ -382,7 +398,7 @@ def build() -> None:
                 kinds.append("lake")
             elif (s := state_idx.locate(x, y)) >= 0:
                 kinds.append(s)
-            elif foreign_idx.locate(x, y) >= 0:
+            elif foreign_idx.locate(x, y) >= 0 and proj.inset_at(x, y) < 0:
                 kinds.append(FOREIGN)
             else:
                 kinds.append("sea")
@@ -520,7 +536,8 @@ def build() -> None:
             if water[i] == OCEAN:
                 near_land = any(water[j] == LAND for j in grid.neighbours(i))
                 water[i] = COAST if near_land or elev[i] > COAST_DEPTH_M else OCEAN
-    print(f"    {no_elev} hexes without elevation samples; {valley_floor} valley-floor hexes eased one relief class")
+    print(f"    {no_elev} hexes without elevation samples; {valley_floor} valley-floor hexes eased one relief class; "
+          f"{skipped_in_box} main-map samples under an inset box left out")
 
     # --- land cover from NLCD (or CORINE in NLCD classes) -------------------------------------------
     cover = [0] * grid.size
@@ -586,6 +603,7 @@ def build() -> None:
             "states": states_out,
             "counties": [{"geoid": c["geoid"], "name": c["name"]} for c in counties],
             "rivers": rivers,
+            "insets": proj.inset_boxes(),
         },
     )
     save_interim(

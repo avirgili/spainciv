@@ -92,21 +92,71 @@ class MapProjection:
     lat2: float = field(default_factory=lambda: REGION.lat2)
     lat0: float = field(default_factory=lambda: REGION.lat0)
     lon0: float = field(default_factory=lambda: REGION.lon0)
+    # Parts of the country drawn in a box away from their true place (region.Inset as dicts): Canarias.
+    insets: list = field(default_factory=lambda: [i.to_dict() for i in REGION.insets])
 
     def __post_init__(self):
         self._albers = Albers(self.lat1, self.lat2, self.lat0, self.lon0)
+        self._insets = []
+        for d in self.insets:
+            own = Albers(d["lat1"], d["lat2"], d["lat0"], d["lon0"])
+            cx, cy = self._albers(d["at_lon"], d["at_lat"])  # where the inset's centre goes (unshifted Albers km)
+            # The box: the window's outline in the inset projection, sampled along its edges (Albers bends them).
+            edge = [(d["lon_min"] + (d["lon_max"] - d["lon_min"]) * t / 20, lat) for t in range(21)
+                    for lat in (d["lat_min"], d["lat_max"])]
+            edge += [(lon, d["lat_min"] + (d["lat_max"] - d["lat_min"]) * t / 20) for t in range(21)
+                     for lon in (d["lon_min"], d["lon_max"])]
+            pts = [own(lon, lat) for lon, lat in edge]
+            box = (min(p[0] for p in pts) + cx, min(p[1] for p in pts) + cy,
+                   max(p[0] for p in pts) + cx, max(p[1] for p in pts) + cy)
+            self._insets.append((d, own, cx, cy, box))
+
+    def window_of(self, lon: float, lat: float) -> int:
+        """Index of the inset whose lon/lat window holds this point, or -1 (the main map)."""
+        for k, (d, *_rest) in enumerate(self._insets):
+            if d["lon_min"] <= lon <= d["lon_max"] and d["lat_min"] <= lat <= d["lat_max"]:
+                return k
+        return -1
+
+    def inset_at(self, x: float, y: float) -> int:
+        """Index of the inset whose box holds this map point, or -1. Main-map data that falls in a box is not shown."""
+        ax, ay = x + self.min_x - self.margin, self.max_y + self.margin - y
+        for k, (*_rest, box) in enumerate(self._insets):
+            if box[0] <= ax <= box[2] and box[1] <= ay <= box[3]:
+                return k
+        return -1
+
+    def inset_boxes(self) -> list[dict]:
+        """Each inset's box in map km (x0, y0 top-left; x1, y1 bottom-right), for drawing its frame."""
+        out = []
+        for d, _, _, _, (x0, y0, x1, y1) in self._insets:
+            out.append({"key": d["key"], "name": d["name"],
+                        "x0": round(x0 - self.min_x + self.margin, 1), "y0": round(self.max_y - y1 + self.margin, 1),
+                        "x1": round(x1 - self.min_x + self.margin, 1), "y1": round(self.max_y - y0 + self.margin, 1)})
+        return out
 
     def __call__(self, lon: float, lat: float) -> tuple[float, float]:
-        x, y = self._albers(lon, lat)
+        k = self.window_of(lon, lat) if self._insets else -1
+        if k >= 0:
+            _, own, cx, cy, _ = self._insets[k]
+            x, y = own(lon, lat)
+            x, y = x + cx, y + cy
+        else:
+            x, y = self._albers(lon, lat)
         return x - self.min_x + self.margin, self.max_y - y + self.margin
 
     def inverse(self, x: float, y: float) -> tuple[float, float]:
         """map km → (lon, lat)."""
-        return self._albers.inverse(x + self.min_x - self.margin, self.max_y + self.margin - y)
+        ax, ay = x + self.min_x - self.margin, self.max_y + self.margin - y
+        k = self.inset_at(x, y) if self._insets else -1
+        if k >= 0:
+            _, own, cx, cy, _ = self._insets[k]
+            return own.inverse(ax - cx, ay - cy)
+        return self._albers.inverse(ax, ay)
 
     def to_dict(self) -> dict:
         return {"min_x": self.min_x, "max_y": self.max_y, "margin": self.margin,
-                "lat1": self.lat1, "lat2": self.lat2, "lat0": self.lat0, "lon0": self.lon0}
+                "lat1": self.lat1, "lat2": self.lat2, "lat0": self.lat0, "lon0": self.lon0, "insets": self.insets}
 
 
 def ring_contains(ring: list[tuple[float, float]], x: float, y: float) -> bool:

@@ -13,6 +13,32 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
+class Inset:
+    """A part of the country drawn away from its true place, in a box of the map (Canarias beside the Peninsula).
+
+    Points inside the lon/lat window are projected with the inset's own Albers projection (so its shapes and areas are
+    true), and its centre (lon0, lat0) lands where the main projection puts (at_lon, at_lat): an empty stretch of sea.
+    The window is also what the raster sources download for it.
+    """
+
+    key: str
+    name: str
+    lon_min: float
+    lat_min: float
+    lon_max: float
+    lat_max: float
+    lat1: float
+    lat2: float
+    lat0: float
+    lon0: float
+    at_lon: float
+    at_lat: float
+
+    def to_dict(self) -> dict:
+        return dict(self.__dict__)
+
+
+@dataclass(frozen=True)
 class Region:
     key: str
     name: str
@@ -36,6 +62,7 @@ class Region:
     cover: str
     adm0: str
     ne_scale: str
+    insets: tuple[Inset, ...] = ()
 
     def projection_params(self) -> dict:
         return {"lat1": self.lat1, "lat2": self.lat2, "lat0": self.lat0, "lon0": self.lon0}
@@ -49,15 +76,26 @@ USA = Region(
     boundaries="census_boundaries", cover="nlcd", adm0="USA", ne_scale="50m",
 )
 
-# Peninsular Spain, the Balearic Islands, Ceuta and Melilla; Canarias will come later as an inset. 7 km hexes give a
-# 108 × 108 grid, about as many cells as the US map (117 × 90), so the browser has the same load.
+# Canarias, about 480 × 200 km and 1,000 km south-west of the Peninsula: drawn in the Atlantic west of the Gulf of
+# Cádiz, between the Algarve and Morocco, as on most maps of Spain.
+CANARIAS = Inset(
+    key="canarias", name="Canarias",
+    lon_min=-18.4, lat_min=27.5, lon_max=-13.3, lat_max=29.5,  # stops short of the African coast (Tarfaya, -12.9°)
+    lat1=27.8, lat2=29.2, lat0=28.5, lon0=-15.8,
+    at_lon=-10.23, at_lat=35.70,
+)
+
+# The Peninsula, the Balearic Islands, Ceuta and Melilla, plus Canarias in its box. 7 km hexes: the map is about
+# 135 × 108 hexes, a bit more than the US map (117 × 90).
 SPAIN = Region(
     key="spain", name="España",
     lat1=37.0, lat2=43.0, lat0=40.0, lon0=-3.5,
     hex_radius_km=7.0, margin_km=80.0,
-    lon_min=-11.0, lat_min=34.0, lon_max=6.5, lat_max=44.8,  # south to 34°: Melilla plus the margin
+    # Melilla plus the margin, and the Atlantic out to the map's western corners, which the Canarias box pushes west.
+    lon_min=-16.5, lat_min=33.4, lon_max=6.5, lat_max=45.6,
     # 1:10m Natural Earth: the 1:50m coasts and rivers are too coarse for 7 km hexes.
     boundaries="gisco_nuts", cover="corine", adm0="ESP", ne_scale="10m",
+    insets=(CANARIAS,),
 )
 
 REGIONS = {r.key: r for r in (USA, SPAIN)}

@@ -381,6 +381,11 @@ function albers({ lat1, lat2, lat0, lon0 } = US_ALBERS) {
   const c = Math.cos(p1) ** 2 + 2 * n * Math.sin(p1);
   return { RE, n, c, rho0: (RE * Math.sqrt(c - 2 * n * Math.sin(p0))) / n, lon0 };
 }
+/** lon/lat → unshifted Albers km (x, y up), as pipeline/core/geo.py Albers.__call__. */
+function albersForward({ RE, n, c, rho0, lon0 }, lon, lat) {
+  const rho = (RE * Math.sqrt(c - 2 * n * Math.sin(lat * RAD))) / n, th = n * (lon - lon0) * RAD;
+  return [rho * Math.sin(th), rho0 - rho * Math.cos(th)];
+}
 // The original US grid's projection (data/interim/_world.json), used when world.json does not carry `projection`.
 const SHIPPED_PROJ = { min_x: -2350.109311515341, max_y: 1559.2228881834299, margin: 200, grid: [25, 117, 90] };
 const geoTables = new WeakMap();
@@ -392,7 +397,14 @@ function geoTable(w) {
     const p = raw.projection
       || (raw.margin === sp.margin && g.R === sp.grid[0] && g.cols === sp.grid[1] && g.rows === sp.grid[2] ? sp : null);
     const a = p && albers("lon0" in p ? p : US_ALBERS);
-    t = p ? { p, a, lon: new Float32Array(g.size).fill(NaN), lat: new Float32Array(g.size) } : null;
+    // Insets (Canarias): cells inside a box (world.json `insets`, map km) use the inset's own projection, whose
+    // centre (lon0, lat0) sits where the main projection puts (at_lon, at_lat). See MapProjection in geo.py.
+    const insets = (p?.insets || []).map((d) => {
+      const box = (raw.insets || []).find((b) => b.key === d.key);
+      const at = albersForward(a, d.at_lon, d.at_lat);
+      return box && { box, a: albers(d), cx: at[0], cy: at[1] };
+    }).filter(Boolean);
+    t = p ? { p, a, insets, lon: new Float32Array(g.size).fill(NaN), lat: new Float32Array(g.size) } : null;
     geoTables.set(w, t);
   }
   return t;
@@ -402,8 +414,11 @@ function geoTable(w) {
 function geo(w, i) {
   const t = geoTable(w);
   if (t && Number.isNaN(t.lon[i])) {
-    const { RE, n, c, rho0, lon0 } = t.a;
-    const X = w.grid.cx(i) + t.p.min_x - t.p.margin, Y = t.p.max_y + t.p.margin - w.grid.cy(i);
+    const mx = w.grid.cx(i), my = w.grid.cy(i);
+    let X = mx + t.p.min_x - t.p.margin, Y = t.p.max_y + t.p.margin - my;
+    const ins = t.insets.find(({ box: b }) => mx >= b.x0 && mx <= b.x1 && my >= b.y0 && my <= b.y1);
+    if (ins) { X -= ins.cx; Y -= ins.cy; }
+    const { RE, n, c, rho0, lon0 } = ins ? ins.a : t.a;
     const dy = rho0 - Y, rho = Math.hypot(X, dy);
     const s = (c - ((rho * n) / RE) ** 2) / (2 * n);
     t.lon[i] = lon0 + Math.atan2(X, dy) / n / RAD;

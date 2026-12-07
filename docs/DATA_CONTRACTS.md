@@ -45,7 +45,13 @@ Per-cell arrays have length `grid.cols * grid.rows`, with index `row * cols + co
   "grid": {"radius": 25, "cols": 117, "rows": 90},
   "width": 5002.0, "height": 3301.7, "margin": 200,
   "projection": {"min_x": -2350.1, "max_y": 1559.2, "margin": 200,     // optional: MapProjection kwargs. Without it the
-                 "lat1": 29.5, "lat2": 45.5, "lat0": 37.5, "lon0": -96}, // browser assumes the original US grid
+                 "lat1": 29.5, "lat2": 45.5, "lat0": 37.5, "lon0": -96,  // browser assumes the original US grid
+                 "insets": [{"key": "canarias", "lon_min": -18.4, "lat_min": 27.5, "lon_max": -13.3, "lat_max": 29.5,
+                             "lat1": 27.8, "lat2": 29.2, "lat0": 28.5, "lon0": -15.8, "at_lon": -10.23, "at_lat": 35.7}]},
+                 // insets: parts drawn in a box away from their true place (region.Inset): points in the lon/lat window
+                 // use the inset's own Albers, its centre placed where the main projection puts (at_lon, at_lat)
+  "insets": [{"key": "canarias", "name": "Canarias", "x0": 80, "y0": 850, "x1": 583, "y1": 1075}],  // optional: each
+                 // inset's box in map km, for its frame (web/js/ext/insets); main-map data under a box is left out
   "owner":  [int],   // -1 water, -2 foreign land (Canada, Mexico, the Caribbean), >=0 index into states
   "county": [int],   // index into counties, -1 if none
   "elev":   [int],   // metres. Land: mean of land samples only. Water: mean of the hex's ETOPO samples below sea

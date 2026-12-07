@@ -3,16 +3,24 @@ import csv
 from ..core.region import REGION
 from ..core.source import Source, SourceInfo
 
-# ETOPO1 (1 arc-minute, ~1.85 km) via NOAA ERDDAP. The window is the active region's (the country plus the margin
-# into its neighbours and the sea). The stride keeps about 20 samples per hex: every 5th point (~9 km) for the
-# US's 25 km hexes, every point for Spain's 6 km hexes.
+# ETOPO1 (1 arc-minute, ~1.85 km) via NOAA ERDDAP. One window for the main map (the country plus the margin into its
+# neighbours and the sea) and one per inset (Canarias). The stride keeps about 20 samples per hex: every 5th point
+# (~9 km) for the US's 25 km hexes, every point for Spain's 7 km hexes.
 STRIDE = max(1, round(REGION.hex_radius_km / 5))
-LAT, LON = (REGION.lat_min, REGION.lat_max), (REGION.lon_min, REGION.lon_max)
-URL = (
-    "https://coastwatch.pfeg.noaa.gov/erddap/griddap/etopo180.csv"
-    f"?altitude%5B({LAT[0]:g}):{STRIDE}:({LAT[1]:g})%5D%5B({LON[0]:g}):{STRIDE}:({LON[1]:g})%5D"
-)
-FILE = f"etopo_lat{LAT[0]:g}_{LAT[1]:g}_lon{LON[0]:g}_{LON[1]:g}_stride{STRIDE}.csv"
+WINDOWS = [((REGION.lat_min, REGION.lat_max), (REGION.lon_min, REGION.lon_max))] + [
+    ((i.lat_min, i.lat_max), (i.lon_min, i.lon_max)) for i in REGION.insets
+]
+
+
+def _url(lat, lon) -> str:
+    return (
+        "https://coastwatch.pfeg.noaa.gov/erddap/griddap/etopo180.csv"
+        f"?altitude%5B({lat[0]:g}):{STRIDE}:({lat[1]:g})%5D%5B({lon[0]:g}):{STRIDE}:({lon[1]:g})%5D"
+    )
+
+
+def _file(lat, lon) -> str:
+    return f"etopo_lat{lat[0]:g}_{lat[1]:g}_lon{lon[0]:g}_{lon[1]:g}_stride{STRIDE}.csv"
 
 
 class Etopo(Source):
@@ -28,22 +36,24 @@ class Etopo(Source):
     )
 
     def fetch(self, force=False):
-        self.download(URL, FILE, force=force)
+        for lat, lon in WINDOWS:
+            self.download(_url(lat, lon), _file(lat, lon), force=force)
 
     def process(self):
         lat, lon, alt = [], [], []
-        with open(self.raw_dir / FILE, newline="") as f:
-            rows = csv.reader(f)
-            next(rows), next(rows)  # header + units
-            for la, lo, al in rows:
-                if al == "NaN":
-                    continue
-                lat.append(round(float(la), 4))
-                lon.append(round(float(lo), 4))
-                alt.append(int(float(al)))
+        for wlat, wlon in WINDOWS:
+            with open(self.raw_dir / _file(wlat, wlon), newline="") as f:
+                rows = csv.reader(f)
+                next(rows), next(rows)  # header + units
+                for la, lo, al in rows:
+                    if al == "NaN":
+                        continue
+                    lat.append(round(float(la), 4))
+                    lon.append(round(float(lo), 4))
+                    alt.append(int(float(al)))
         return {
             "vintage": f"ETOPO1, 1 arc-minute, sampled every ~{1.85 * STRIDE:.0f} km",
-            "_files": [FILE],
+            "_files": [_file(la, lo) for la, lo in WINDOWS],
             "lat": lat,
             "lon": lon,
             "alt": alt,

@@ -18,15 +18,30 @@ from .nlcd import LEGEND
 
 YEAR = 2018
 LAYER = "LC.LandCoverSurfaces"
-LAT, LON = (REGION.lat_min, REGION.lat_max), (REGION.lon_min, REGION.lon_max)
 PX_DEG = 1 / 120  # 0.5 arc-minute: ~0.7 km east-west, ~0.9 km north-south
-WIDTH, HEIGHT = round((LON[1] - LON[0]) / PX_DEG), round((LAT[1] - LAT[0]) / PX_DEG)
-URL = (
-    "https://servicios.idee.es/wms-inspire/ocupacion-suelo?service=WMS&version=1.3.0&request=GetMap"
-    f"&layers={LAYER}&styles=&crs=EPSG:4326&bbox={LAT[0]:g},{LON[0]:g},{LAT[1]:g},{LON[1]:g}"  # 1.3.0: lat,lon order
-    f"&width={WIDTH}&height={HEIGHT}&format=image/png&format_options=antialiasing:off&transparent=true"
-)
-FILE = f"clc{YEAR}_lat{LAT[0]:g}_{LAT[1]:g}_lon{LON[0]:g}_{LON[1]:g}_{WIDTH}x{HEIGHT}.png"
+# One image per part of the map: the main window, kept to 34-44.8°N and 11°W-6.5°E (the Peninsula, Baleares, Ceuta
+# and Melilla: beyond that is only sea, transparent pixels), then each inset's window (Canarias).
+WINDOWS = [((max(REGION.lat_min, 34.0), min(REGION.lat_max, 44.8)), (max(REGION.lon_min, -11.0), REGION.lon_max))] + [
+    ((i.lat_min, i.lat_max), (i.lon_min, i.lon_max)) for i in REGION.insets
+]
+
+
+def _size(lat, lon) -> tuple[int, int]:
+    return round((lon[1] - lon[0]) / PX_DEG), round((lat[1] - lat[0]) / PX_DEG)
+
+
+def _url(lat, lon) -> str:
+    w, h = _size(lat, lon)
+    return (
+        "https://servicios.idee.es/wms-inspire/ocupacion-suelo?service=WMS&version=1.3.0&request=GetMap"
+        f"&layers={LAYER}&styles=&crs=EPSG:4326&bbox={lat[0]:g},{lon[0]:g},{lat[1]:g},{lon[1]:g}"  # 1.3.0: lat,lon
+        f"&width={w}&height={h}&format=image/png&format_options=antialiasing:off&transparent=true"
+    )
+
+
+def _file(lat, lon) -> str:
+    w, h = _size(lat, lon)
+    return f"clc{YEAR}_lat{lat[0]:g}_{lat[1]:g}_lon{lon[0]:g}_{lon[1]:g}_{w}x{h}.png"
 
 # CORINE class: (standard colour, name, closest NLCD class)
 CLASSES = {
@@ -93,14 +108,34 @@ class Corine(Source):
     )
 
     def fetch(self, force=False):
-        self.download(URL, FILE, force=force)
+        for lat, lon in WINDOWS:
+            self.download(_url(lat, lon), _file(lat, lon), force=force)
 
     def process(self):
-        width, height, pixels = read_png((self.raw_dir / FILE).read_bytes())
-        if (width, height) != (WIDTH, HEIGHT):
-            raise ValueError(f"CORINE image is {width}×{height}, expected {WIDTH}×{HEIGHT}")
-        char = {code: LEGEND[nlcd] for code, (_, _, nlcd) in CLASSES.items()}
         found, unknown = Counter(), Counter()
+        grids = [self._grid(lat, lon, found, unknown) for lat, lon in WINDOWS]
+        total = sum(found.values())
+        if not total or sum(unknown.values()) > 0.01 * total:
+            raise ValueError(f"CORINE images have {sum(unknown.values())} pixels in unknown colours "
+                             f"(the service may have changed its style or scale): {unknown.most_common(5)}")
+        print(f"    {total} CORINE pixels in {len(found)} classes; {sum(unknown.values())} in unknown colours")
+        main, extra = grids[0], grids[1:]
+        return {
+            "vintage": f"CORINE Land Cover {YEAR}, ~0.8 km",
+            "_files": [_file(lat, lon) for lat, lon in WINDOWS],
+            "crs": "EPSG:4326",
+            **main,  # the main window's grid
+            "extra": extra,  # the insets' grids, same fields
+            "legend": {ch: code for code, ch in LEGEND.items()},
+            "classes": {code: name for code, (_, name, _) in CLASSES.items()},
+            "class_pixels": {code: found[code] for code in sorted(found)},
+        }
+
+    def _grid(self, lat, lon, found: Counter, unknown: Counter) -> dict:
+        width, height, pixels = read_png((self.raw_dir / _file(lat, lon)).read_bytes())
+        if (width, height) != _size(lat, lon):
+            raise ValueError(f"CORINE image is {width}×{height}, expected {_size(lat, lon)}")
+        char = {code: LEGEND[nlcd] for code, (_, _, nlcd) in CLASSES.items()}
         rows = []
         for line in pixels:
             out = []
@@ -116,21 +151,10 @@ class Corine(Source):
                 found[code] += 1
                 out.append(char[code])
             rows.append("".join(out))
-        total = sum(found.values())
-        if not total or sum(unknown.values()) > 0.01 * total:
-            raise ValueError(f"CORINE image has {sum(unknown.values())} pixels in unknown colours "
-                             f"(the service may have changed its style or scale): {unknown.most_common(5)}")
-        print(f"    {total} CORINE pixels in {len(found)} classes; {sum(unknown.values())} in unknown colours")
         return {
-            "vintage": f"CORINE Land Cover {YEAR}, ~0.8 km",
-            "_files": [FILE],
-            "crs": "EPSG:4326",
             # Pixel CENTRE of column 0 / row 0 and pixel size, in degrees (y size is negative: rows go south).
-            "x0": LON[0] + PX_DEG / 2, "dx": (LON[1] - LON[0]) / WIDTH,
-            "y0": LAT[1] - PX_DEG / 2, "dy": -(LAT[1] - LAT[0]) / HEIGHT,
-            "cols": WIDTH, "rows_n": HEIGHT,
-            "legend": {ch: code for code, ch in LEGEND.items()},
-            "classes": {code: name for code, (_, name, _) in CLASSES.items()},
-            "class_pixels": {code: found[code] for code in sorted(found)},
+            "x0": lon[0] + (lon[1] - lon[0]) / width / 2, "dx": (lon[1] - lon[0]) / width,
+            "y0": lat[1] - (lat[1] - lat[0]) / height / 2, "dy": -(lat[1] - lat[0]) / height,
+            "cols": width, "rows_n": height,
             "rows": rows,
         }
