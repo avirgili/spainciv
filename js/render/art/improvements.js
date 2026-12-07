@@ -483,13 +483,13 @@ function paintAirport(g, upx, tier) {
 /** Per FAF mode: line colour (saturated, to read on any terrain over a parchment halo), dash pattern (in line widths;
  * null = solid), marker kind and a label. */
 export const MODE_STYLE = {
-  truck: { color: "#ee8a1e", dash: [2.4, 1.1], marker: "cart", label: "Truck" },
-  rail: { color: "#d2402f", dash: [3.2, 0.9], marker: "rail", label: "Rail" },
-  water: { color: "#1f8ad2", dash: [2.4, 1.1], marker: "boat", label: "Water" },
-  air: { color: "#18a99a", dash: [1.4, 1.2], marker: "plane", label: "Air" },
-  multiple: { color: "#9b4fd0", dash: [2.4, 1.1], marker: "cart", label: "Multiple modes" },
-  pipeline: { color: "#3a3430", dash: null, dots: "#f0a830", marker: "barrel", label: "Pipeline" },
-  other: { color: "#7d7466", dash: [1.6, 1.4], marker: "cart", label: "Other / unknown" },
+  truck: { color: "#ee8a1e", dash: [2.4, 1.1], marker: "cart", label: "Camión" },
+  rail: { color: "#d2402f", dash: [3.2, 0.9], marker: "rail", label: "Ferrocarril" },
+  water: { color: "#1f8ad2", dash: [2.4, 1.1], marker: "boat", label: "Barco" },
+  air: { color: "#18a99a", dash: [1.4, 1.2], marker: "plane", label: "Avión" },
+  multiple: { color: "#9b4fd0", dash: [2.4, 1.1], marker: "cart", label: "Varios modos" },
+  pipeline: { color: "#3a3430", dash: null, dots: "#f0a830", marker: "barrel", label: "Tubería" },
+  other: { color: "#7d7466", dash: [1.6, 1.4], marker: "cart", label: "Otro o desconocido" },
 };
 
 export const TOP_ROUTES = 10; // drawn wider and fully opaque; the rest thinner and lighter
@@ -534,8 +534,8 @@ export function routeArc(grid, ca, cb, bow = 0.16) {
 export function prepareRoutes(w, trade) {
   const { grid } = w;
   const zones = new Map((trade?.zones || []).map((z) => [z.id, z]));
-  const list = [...(trade?.routes || [])].sort((p, q) => (q.value_musd || 0) - (p.value_musd || 0));
-  const vmax = Math.max(1, ...list.map((r) => r.value_musd || 0));
+  const list = [...(trade?.routes || [])].sort((p, q) => routeSize(q) - routeSize(p));
+  const vmax = Math.max(1, ...list.map(routeSize));
   const seen = new Map(); // anchor cell → routes so far
   const routes = [];
   for (const r of list) {
@@ -547,15 +547,37 @@ export function prepareRoutes(w, trade) {
     seen.set(ca, ia + 1);
     seen.set(cb, ib + 1);
     const idx = Math.max(ia, ib);
-    const bow = (idx % 2 ? -1 : 1) * Math.min(0.42, 0.12 + 0.08 * Math.ceil(idx / 2));
-    const arc = routeArc(grid, ca, cb, bow);
+    const bow0 = (idx % 2 ? -1 : 1) * Math.min(0.42, 0.12 + 0.08 * Math.ceil(idx / 2));
+    // Keep the arc over land where it can be: try the other side and flatter bows before giving up.
+    let arc = null, bow = bow0, wet = Infinity;
+    for (const b of [bow0, -bow0, bow0 / 2, -bow0 / 2, 0.3, -0.3, 0.45, -0.45, 0.6, -0.6]) {
+      const cand = routeArc(grid, ca, cb, b);
+      const n = seaSamples(w, cand.pts);
+      if (n < wet) { arc = cand; bow = b; wet = n; }
+      if (!n) break;
+    }
     routes.push({
       route: r, a: za || null, b: zb || null, ...arc, bow,
-      weight: Math.sqrt((r.value_musd || 0) / vmax), top: routes.length < TOP_ROUTES,
+      weight: Math.sqrt(routeSize(r) / vmax), top: routes.length < TOP_ROUTES,
       style: MODE_STYLE[r.top_mode] || MODE_STYLE.other,
     });
   }
   return routes;
+}
+
+/** A route's size: its value where trade.json has money (USA), else its tonnes (Spain). */
+export const routeSize = (r) => r?.value_musd ?? r?.tons_k ?? 0;
+
+// How many of an arc's sample points fall on sea hexes.
+function seaSamples(w, pts) {
+  const own = w.raw?.owner;
+  if (!own) return 0;
+  let n = 0;
+  for (let k = 0; k < pts.length; k += 2) {
+    const c = w.grid.cellAt(pts[k], pts[k + 1]);
+    if (c < 0 || own[c] < 0) n++;
+  }
+  return n;
 }
 
 /** Route line width in css px at a zoom. */

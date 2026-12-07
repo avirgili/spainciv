@@ -16,7 +16,7 @@ const TOGGLES = [
   { id: "hubs", label: "Puertos y aeropuertos", icon: "d-harbor", def: true, title: "Puertos por toneladas y aeropuertos por pasajeros (Eurostat)", layers: ["hubs"] },
   { id: "military", label: "Militar", icon: "m-army", def: true, title: "Bases, acuartelamientos y campos de maniobras (OpenStreetMap)", layers: ["forts", "restricted", "plates"] },
   { id: "wonders", label: "Maravillas", icon: "w-landmark", def: true, title: "Parques Nacionales y Patrimonio de la Humanidad (Wikidata)", layers: ["wonders", "protected", "plates"] },
-  { id: "trade", label: "Rutas comerciales", icon: "t-trade", def: false, title: "Flujos de mercancías (aún sin datos de España)", layers: ["trade"] },
+  { id: "trade", label: "Rutas comerciales", icon: "t-trade", def: false, title: "Mayores flujos de mercancías por carretera entre comunidades", layers: ["trade"] },
 ];
 
 export function install(app) {

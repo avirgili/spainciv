@@ -104,13 +104,18 @@ export const tips = {
     const modes = Object.entries(r.modes || {}).filter(([, v]) => v >= 0.05).sort((p, q) => q[1] - p[1])
       .map(([k, v]) => `${esc(MODE_STYLE[k]?.label || k)} ${Math.round(v * 100)}%`).join(" · ");
     const com = t.commodities?.[r.top_commodity];
-    const lines = [
-      `<b>${esc(a)} ⇄ ${esc(b)}</b> ${muted(`trade route #${esc(r.rank)}`)}`,
-      `<b>${usd(r.value_musd * 1e6)}</b> of freight a year, ${num(r.tons_k * 1e3)} short tons (FAF ${esc(t.year ?? "")} estimate)`,
-    ];
-    if (modes) lines.push(modes);
-    if (com) lines.push(`Top commodity: ${esc(com)}`);
-    lines.push(muted("Both directions summed. Drawn as an arc between each zone's largest city: FAF records where freight starts and ends, not its route."));
+    const lines = [`<b>${esc(a)} ⇄ ${esc(b)}</b> ${muted(`ruta comercial n.º ${esc(r.rank)}`)}`];
+    if (r.value_musd != null) {
+      lines.push(`<b>${usd(r.value_musd * 1e6)}</b> en mercancías al año, ${num(r.tons_k * 1e3)} toneladas cortas (estimación FAF ${esc(t.year ?? "")})`);
+    } else {
+      lines.push(`<b>${num(r.tons_k * 1e3)} toneladas</b> al año por carretera (${esc(t.year ?? "")})`);
+      if (r.tons_ab_k != null) lines.push(`${esc(a)} → ${esc(b)}: ${num(r.tons_ab_k * 1e3)} t · ${esc(b)} → ${esc(a)}: ${num(r.tons_ba_k * 1e3)} t`);
+    }
+    if (modes && Object.keys(r.modes || {}).length > 1) lines.push(modes);
+    if (com) lines.push(`Mercancía principal: ${esc(com)}`);
+    lines.push(muted(r.value_musd != null
+      ? "Suma de los dos sentidos. Se dibuja como un arco entre las ciudades más pobladas de cada zona: FAF registra dónde empieza y acaba la mercancía, no su camino."
+      : "Suma de los dos sentidos, en camiones pesados españoles. Se dibuja como un arco entre las ciudades más pobladas de cada comunidad: la encuesta registra dónde se carga y se descarga, no el camino."));
     return lines.join("<br>");
   },
 };
