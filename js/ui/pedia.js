@@ -33,8 +33,10 @@ export function initPedia(data) {
       <p>La Península, Baleares, Ceuta y Melilla se proyectan (cónica equivalente de Albers) y se dividen en
       ${data.world.grid.cols}×${data.world.grid.rows} hexágonos de ${data.world.grid.radius * 2} km de vértice a vértice.
       Cada hexágono pertenece a la comunidad autónoma y la provincia que hay bajo su centro (Eurostat GISCO, NUTS 2024).
-      El relieve sale de las altitudes de ETOPO1 y los usos del suelo de CORINE Land Cover 2018. Canarias aún no está en
-      el mapa.</p>
+      El relieve sale de las altitudes de ETOPO1 y los usos del suelo de CORINE Land Cover 2018.</p>
+      <p><b>Canarias</b> se dibuja en un recuadro abajo a la izquierda, como en la mayoría de los mapas de España: con su
+      propia proyección, así que su forma y su tamaño son los reales, pero no su posición (está unos 1.000 km más al
+      suroeste).</p>
       <p><b>Ciudades</b>: los municipios de 50.000 habitantes o más y todas las capitales de provincia y autonómicas, con su
       población de 2023 (Eurostat LAU), dibujados en su núcleo urbano (GeoNames). Su economía es una estimación: la de su
       provincia (Eurostat) multiplicada por su parte de la población provincial.</p>
