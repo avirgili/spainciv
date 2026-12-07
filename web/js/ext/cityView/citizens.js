@@ -124,7 +124,7 @@ function specMap(city) {
 export function citizensHtml(m, data) {
   const c = m.city;
   if (data === undefined) return `<p class="muted cv-note">Loading the citizen mix…</p>`;
-  if (!data || !data.cities) return `<p class="muted cv-note">The citizen mix is not available.</p>`;
+  if (!data || !data.cities) return `<p class="muted cv-note">La composición de la población aún no está disponible para España.</p>`;
   const row0 = data.cities[c.id];
   if (!row0) {
     return `<p class="muted cv-note">Census published none of the citizen tables for ${esc(c.name)} in the ${esc(data.vintage || "ACS 1-year")} release (it leaves out small areas), so there are no citizen figures here.</p>`;

@@ -19,7 +19,7 @@ export function mount(ctx) {
   const { app, data, el, link } = ctx;
   const res = app.data.resources;
   if (!res) {
-    el.innerHTML = `<p class="adv-empty pad">resources.json is not built, so there is nothing to show here.</p>`;
+    el.innerHTML = `<p class="adv-empty pad">Aún no hay recursos (centrales, minas) para España, así que el Ministro de Energía no tiene nada que mostrar.</p>`;
     return {};
   }
   const types = res.types;

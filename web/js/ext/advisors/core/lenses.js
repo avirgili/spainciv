@@ -44,12 +44,12 @@ export function growthLens(data, by = "metros") {
       vals = data.levels.metros.rows.map((r) => r.v.growth);
     }
     return {
-      id: `adv-growth-${by}`, group: "people", name: by === "states" ? "Growth by state" : "Growth by metro",
-      icon: "l-people", emoji: "📈", unit: "population change", format: "pct", scale: "linear",
+      id: `adv-growth-${by}`, group: "people", name: by === "states" ? "Crecimiento por comunidad" : "Crecimiento por ciudad",
+      icon: "l-people", emoji: "📈", unit: "cambio de población", format: "pct", scale: "linear",
       domain: symDomain(vals), ramp: GROWTH_RAMP, higher_is: "neutral", source: "pep_population",
       description: by === "states"
-        ? `Population change ${yrs} by state (Census population estimates).`
-        : `Population change ${yrs} by metro and micro area (Census population estimates). Grey hexes lie outside them.`,
+        ? `Cambio de población ${yrs} por comunidad (padrón municipal).`
+        : `Cambio de población ${yrs} por ciudad (padrón municipal). Los hexágonos grises quedan fuera de ellas.`,
       values,
     };
   });
@@ -65,10 +65,10 @@ export function scienceLens(data) {
     for (const [cell, city] of cellMetro) if (owner[cell] >= 0) values[cell] = share(city);
     const sci = app.data.nation?.yields?.find((y) => y.key === "science");
     return {
-      id: "adv-science-share", group: "knowledge", name: "Science jobs",
-      icon: "l-degrees", emoji: "🔬", unit: "of employed residents", format: "pct", scale: "linear",
+      id: "adv-science-share", group: "knowledge", name: "Empleo en ciencia",
+      icon: "l-degrees", emoji: "🔬", unit: "de los ocupados", format: "pct", scale: "linear",
       domain: robust(data.levels.metros.rows.map((r) => share(r.ref))), ramp: SCIENCE_RAMP, higher_is: "neutral", source: "acs_1yr",
-      description: `${sci?.label || "Science"} workers as a share of employed residents, by metro and micro area (counted where they live). Grey hexes lie outside them.`,
+      description: `Trabajadores de ${(sci?.label || "ciencia").toLowerCase()} como parte de los ocupados, por ciudad. Los hexágonos grises quedan fuera de ellas.`,
       values,
     };
   });

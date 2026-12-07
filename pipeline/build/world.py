@@ -32,10 +32,10 @@ LAND, OCEAN, COAST, LAKE = range(4)
 TIDAL_SEA_SHARE = 0.5  # share of ETOPO samples below 0 m that keeps a sea-centred hex as water
 COAST_DEPTH_M = -200
 WATER_TABLE = [
-    {"id": LAND, "name": "Tierra", "rule": "At least 4 of the hex's 7 sample points (centre + 6) fall on Census state or Natural Earth country outlines, unless the centre is sea and the ETOPO1 mean is at or below sea level, or at least half its ETOPO1 samples are (tidal bays such as the Chesapeake stay water)."},
+    {"id": LAND, "name": "Tierra", "rule": "Al menos 4 de los 7 puntos de muestra del hexágono (el centro y 6 más) caen dentro de una comunidad autónoma o de un país vecino, salvo que el centro sea mar y la altitud media de ETOPO1 esté a nivel del mar o por debajo, o lo estén al menos la mitad de sus puntos (las bahías y rías anchas siguen siendo agua)."},
     {"id": OCEAN, "name": "Océano", "color": "#1b4266", "rule": "Mar de más de 200 m de profundidad y sin tierra al lado."},
     {"id": COAST, "name": "Costa", "color": "#2d6d97", "rule": "Mar junto a un hexágono de tierra, o de menos de 200 m de profundidad (media de ETOPO1)."},
-    {"id": LAKE, "name": "Lago", "color": "#3a80b0", "rule": "Water hex (most of its 7 sample points off land) with Natural Earth 1:50m lake points that outnumber sea points, or above sea level."},
+    {"id": LAKE, "name": "Lago", "color": "#3a80b0", "rule": "Hexágono de agua (la mayoría de sus 7 puntos fuera de tierra) con más puntos de lago de Natural Earth que de mar, o por encima del nivel del mar."},
 ]
 
 WATER_NOTE = (
@@ -63,17 +63,17 @@ RELIEF_NOTE = (
 URBAN_MIN_PCT = 30
 # id, key, name, colour, NLCD codes, rule. Ids are fixed by docs/DATA_CONTRACTS.md.
 COVER = [
-    (1, "forest_deciduous", "Bosque de frondosas", "#4f7a35", [41], "Forest (41+42+43) is the largest group and deciduous (41) the largest forest type."),
-    (2, "forest_evergreen", "Bosque de coníferas", "#2f5a3a", [42], "Forest is the largest group and evergreen (42) the largest forest type."),
-    (3, "forest_mixed", "Bosque mixto", "#43703f", [43], "Forest is the largest group and mixed (43) the largest forest type."),
-    (4, "scrub", "Matorral y desierto", "#c9b07a", [52], "Shrub/scrub (52) is the largest group: deserts, chaparral, sagebrush."),
-    (5, "grassland", "Pastizal", "#a9b35a", [71, 21], "Grassland/herbaceous (71) plus developed open space (21: lawns, parks) is the largest group."),
-    (6, "pasture", "Prados y dehesas", "#8fb04e", [81], "Pasture/hay (81) is the largest group."),
-    (7, "cropland", "Cultivos", "#c2b84e", [82], "Cultivated crops (82) is the largest group."),
-    (8, "wetland", "Humedal", "#4f8a6e", [90, 95], "Woody (90) plus emergent herbaceous (95) wetlands is the largest group."),
-    (9, "urban", "Urbano", "#8a8378", [22, 23, 24], f"Developed low/medium/high intensity (22+23+24) is ≥ {URBAN_MIN_PCT}% of the hex's land, whatever else is there."),
-    (10, "barren", "Improductivo", "#bfae95", [31], "Barren land (31: rock, sand, playa) is the largest group."),
-    (11, "ice", "Hielo y nieve", "#e8eef2", [12], "Perennial ice/snow (12) is the largest group."),
+    (1, "forest_deciduous", "Bosque de frondosas", "#4f7a35", [41], "El bosque es el grupo más extenso del hexágono y las frondosas (CORINE 311) su tipo principal."),
+    (2, "forest_evergreen", "Bosque de coníferas", "#2f5a3a", [42], "El bosque es el grupo más extenso y las coníferas (CORINE 312) su tipo principal."),
+    (3, "forest_mixed", "Bosque mixto", "#43703f", [43], "El bosque es el grupo más extenso y el bosque mixto (CORINE 313) su tipo principal."),
+    (4, "scrub", "Matorral y desierto", "#c9b07a", [52], "El matorral es el grupo más extenso: matorral mediterráneo, landas, vegetación escasa (CORINE 322-324, 333)."),
+    (5, "grassland", "Pastizal", "#a9b35a", [71, 21], "Los pastizales naturales (CORINE 321) y las zonas verdes urbanas (141-142) son el grupo más extenso."),
+    (6, "pasture", "Prados y dehesas", "#8fb04e", [81], "Los prados, las dehesas y los mosaicos con vegetación natural (CORINE 231, 243, 244) son el grupo más extenso."),
+    (7, "cropland", "Cultivos", "#c2b84e", [82], "Los cultivos (secano, regadío, arrozales, viñedos, frutales, olivares; CORINE 211-242) son el grupo más extenso."),
+    (8, "wetland", "Humedal", "#4f8a6e", [90, 95], "Los humedales (marismas, turberas, zonas intermareales; CORINE 411-423) son el grupo más extenso."),
+    (9, "urban", "Urbano", "#8a8378", [22, 23, 24], f"El suelo construido (CORINE 111-133: tejido urbano, industria, infraestructuras) es el {URBAN_MIN_PCT}% o más de la tierra del hexágono, haya lo que haya además."),
+    (10, "barren", "Improductivo", "#bfae95", [31], "Los espacios sin vegetación (playas, roquedos, salinas, minas; CORINE 331-332, 422, 131-132) son el grupo más extenso."),
+    (11, "ice", "Hielo y nieve", "#e8eef2", [12], "Los glaciares y nieves perpetuas (CORINE 335) son el grupo más extenso."),
 ]
 COVER_NOTE = (
     "From NLCD 2021 (~2 km pixels), sampled on a 2 km lattice inside each US hex (about 400 points). Open water (11) "

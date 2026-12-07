@@ -195,10 +195,10 @@ def build() -> None:
           f"growth {nation['growth']:+.1%} ({years[0]}-{years[1]})")
     write_web("cities.json", cities)
     write_web("nation.json", {
-        "vintage": f"{lau_payload['vintage']}; Eurostat employment {emp_year}; {paro_payload['vintage']}; "
+        "vintage": f"{lau_payload['vintage']}; empleo de Eurostat ({emp_year}); paro: {paro_payload['vintage']}; "
                    f"{adrh_payload['vintage']}",
         "year": lau["year"],
-        "gdp_vintage": f"Eurostat nama_10r_3gdp, {gdp_year}",
+        "gdp_vintage": f"Eurostat, PIB de {gdp_year}",
         "currency": CURRENCY,
         "nation": nation,
         "yields": YIELDS_ES,

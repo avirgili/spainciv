@@ -34,8 +34,8 @@ export function openCityPanel(city, ctx) {
       { title: "Servicios y vivienda", html: amenities(city, n) + gdpRow(city) },
       { title: "Distritos · dónde trabaja la gente", html: industries(city, nation) },
     ],
-    foot: `Source: ${esc(nation.vintage)} (tables C24030, B19025, B19013, B25064, B25077, B23025)${nation.gdp_vintage ? `; GDP: ${esc(nation.gdp_vintage)}` : ""}.
-      Green ×N = this industry's share of jobs is N× the U.S. share.`,
+    foot: `Fuentes: ${esc(nation.vintage)}${nation.gdp_vintage ? `; PIB: ${esc(nation.gdp_vintage)}` : ""}.
+      ×N en verde = la parte del empleo de ese sector es N veces la de España.`,
     onClose: ctx.onClose,
     onPedia: ctx.onPedia,
     wire(panel) {

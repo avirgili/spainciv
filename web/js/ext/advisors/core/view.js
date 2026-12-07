@@ -97,7 +97,7 @@ export function lensButton(app, lensId, label) {
   const sync = () => {
     const on = app.state.lens?.id === lensId;
     b.setAttribute("aria-pressed", String(on));
-    b.innerHTML = `${icon(lens.icon || "layers", lens.emoji || "🗺️", { size: 14 })}<span>${esc(on ? `Showing ${lens.name} lens` : label || `Show ${lens.name} lens on map`)}</span>`;
+    b.innerHTML = `${icon(lens.icon || "layers", lens.emoji || "🗺️", { size: 14 })}<span>${esc(on ? `Mostrando la lente ${lens.name}` : label || `Ver la lente ${lens.name} en el mapa`)}</span>`;
   };
   sync();
   b.addEventListener("click", () => {
@@ -113,7 +113,7 @@ export function lensButton(app, lensId, label) {
  * ctx.setLens). options: [{value, label, lens: () => lens id | lens object | null}]. Follows lens changes made
  * elsewhere (the lens dock, L): when the map shows none of the options, no button is pressed.
  */
-export function mapPicker(ctx, parent, { options, value, label = "Map" }) {
+export function mapPicker(ctx, parent, { options, value, label = "Mapa" }) {
   const row = el("div", "adv-mappick");
   row.innerHTML = `<span class="k">${icon("layers", "▤", { size: 13 })}${esc(label)}</span>`;
   const resolve = (o) => {
@@ -126,7 +126,7 @@ export function mapPicker(ctx, parent, { options, value, label = "Map" }) {
     busy = true;
     try { ctx.setLens(resolve(o)); } finally { busy = false; }
   };
-  const seg = segmented(row, { label: `${label} colour`, options, value, onChange: (v) => pick(v) });
+  const seg = segmented(row, { label: `Color del ${label.toLowerCase()}`, options, value, onChange: (v) => pick(v) });
   const sync = (lens) => {
     const o = options.find((x) => resolve(x) === (lens || null));
     seg.set(o ? o.value : "__none");
@@ -145,16 +145,23 @@ export function mapPicker(ctx, parent, { options, value, label = "Map" }) {
 }
 
 /** A "Frame on map" button for a selection (handled by the advisors shell: flies to the view's highlight). */
-export const frameBtn = () => `<button type="button" class="adv-mini adv-framebtn" data-frame title="Fly the map to the selection"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></svg>Frame on map</button>`;
+export const frameBtn = () => `<button type="button" class="adv-mini adv-framebtn" data-frame title="Llevar el mapa a la selección"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></svg>Encuadrar en el mapa</button>`;
+
+// The Spanish map's sources for the US source ids the dashboards cite.
+const SOURCE_ALIAS = {
+  acs_1yr: "gisco_lau", acs_5yr: "ine_adrh", pep_population: "gisco_lau", census_gazetteer: "gisco_lau",
+  census_boundaries: "gisco_nuts", bea_gdp: "eurostat_regional", bls_qcew: "eurostat_regional", nlcd: "corine",
+  usace_ports: "eurostat_ports", faa_airports: "eurostat_airports",
+};
 
 /** Sources and caveats footer. ids: source ids from sources.json; caveats: [string] */
 export function sourcesHtml(data, ids, caveats = []) {
-  const list = [...new Set(ids)].map((id) => data.source(id)).filter(Boolean);
+  const list = [...new Set(ids.flatMap((id) => [id, SOURCE_ALIAS[id]]))].map((id) => id && data.source(id)).filter(Boolean);
   return `<footer class="adv-sources">
-    ${caveats.length ? `<h4>Read with care</h4><ul class="adv-caveats">${caveats.map((c) => `<li>${c}</li>`).join("")}</ul>` : ""}
-    <h4>Sources</h4>
+    ${caveats.length ? `<h4>Ojo al leer</h4><ul class="adv-caveats">${caveats.map((c) => `<li>${c}</li>`).join("")}</ul>` : ""}
+    <h4>Fuentes</h4>
     <ul>${list.map((s) => `<li><b>${esc(s.title)}</b>, ${esc(s.publisher || "")}${s.vintage ? ` <span class="v">${esc(s.vintage)}</span>` : ""}</li>`).join("")}</ul>
-    <button type="button" class="adv-link" data-pedia="Sources">All sources, files and checksums in the Almanac</button>
+    <button type="button" class="adv-link" data-pedia="Sources">Todas las fuentes, ficheros y sumas de control en el Almanaque</button>
   </footer>`;
 }
 

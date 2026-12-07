@@ -72,15 +72,15 @@ class NaturalEarthRoads(Source):
 
     info = SourceInfo(
         id="natural_earth_roads",
-        title="Natural Earth 1:10m roads and railroads",
+        title="Natural Earth 1:10m: carreteras y ferrocarriles",
         publisher="Natural Earth",
         homepage="https://www.naturalearthdata.com/",
-        license="Public domain",
-        description="Interstates, US highways and major state roads, and main railroads, as 1:10m line work. "
-        "Shown as map art (roads and rail between hex centres), not as statistics: the road alignment dates from "
-        "Natural Earth's older releases, carries no traffic or owner data, and the rail layer holds about half of the "
-        f"real US rail network. Files are pinned to the natural-earth-vector release {TAG}.",
-        used_for=["Interstates and major highways on the map", "Railroads on the map"],
+        license="Dominio público",
+        description="Autovías, autopistas, carreteras principales y ferrocarriles a escala 1:10m. Se muestran como "
+        "dibujo (tramos entre centros de hexágono), no como estadística: el trazado es de versiones antiguas de Natural "
+        "Earth, sin datos de tráfico, y no distingue la alta velocidad. "
+        f"Ficheros fijados a la versión {TAG} de natural-earth-vector.",
+        used_for=["Carreteras del mapa", "Ferrocarril del mapa"],
     )
 
     FILES = ["ne_10m_roads", "ne_10m_railroads"]
@@ -96,7 +96,9 @@ class NaturalEarthRoads(Source):
         roads, rail, types = [], [], {}
         for f in load_geojson(self.raw_dir / self._path("ne_10m_roads")):
             p = f["properties"]
-            if p.get("sov_a3") != REGION.adm0 or p.get("featurecla") == "Ferry":
+            # US roads carry their country; elsewhere sov_a3 is empty, so every road in the window is kept and the
+            # builder clips it to the country's land (as for rail).
+            if (p.get("sov_a3") or REGION.adm0) != REGION.adm0 or p.get("featurecla") == "Ferry":
                 continue
             types[p.get("type")] = types.get(p.get("type"), 0) + 1
             if p.get("type") == "Ferry Route":
@@ -108,6 +110,7 @@ class NaturalEarthRoads(Source):
                 "level": p.get("level") or None,          # Interstate | Federal | State | None
                 "type": p.get("type") or None,            # Major Highway, Secondary Highway, Beltway, ...
                 "name": (str(p.get("name")).strip() or None) if p.get("name") not in (None, "") else None,
+                "local": (str(p.get("local")).strip() or None) if p.get("local") not in (None, "") else None,  # N634
                 "expressway": 1 if p.get("expressway") == 1 else 0,
                 "scalerank": p.get("scalerank"),
                 "lines": [[(round(x, 4), round(y, 4)) for x, y in ln] for ln in lines],

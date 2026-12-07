@@ -5,6 +5,7 @@ city is placed at the GeoNames populated place that is the municipality's seat. 
 code in `admin3 code`, the same code as GISCO's LAU table (source `gisco_lau`).
 """
 
+import unicodedata
 import zipfile
 
 from ..core.source import Source, SourceInfo
@@ -33,12 +34,18 @@ class GeonamesEs(Source):
 
     def process(self):
         best: dict[str, tuple] = {}
+        places: dict[str, tuple] = {}
         with zipfile.ZipFile(self.raw_dir / FILE) as z:
             text = z.read("ES.txt").decode("utf-8")
         for line in text.splitlines():
             r = dict(zip(COLS, line.split("\t")))
             if r["fclass"] != "P" or not r["fcode"].startswith("PPL") or r["fcode"] in ("PPLH", "PPLQ", "PPLX", "PPLW"):
                 continue  # only living places: no historical, abandoned, destroyed or city-section entries
+            # Every living place by name (accents and case folded), the most populous of each name: to place sites
+            # named after a town, such as ports.
+            key = fold(r["name"])
+            if key not in places or int(r["pop"] or 0) > places[key][2]:
+                places[key] = (round(float(r["lon"]), 5), round(float(r["lat"]), 5), int(r["pop"] or 0))
             code = r["a3"]
             if len(code) != 5 or not code.isdigit():
                 continue
@@ -51,5 +58,11 @@ class GeonamesEs(Source):
                    "feature": r["fcode"]}
             for code, (_, r) in sorted(best.items())
         }
-        print(f"    {len(seats)} municipalities with a populated place")
-        return {"vintage": "GeoNames daily dump", "_files": [FILE], "seats": seats}
+        print(f"    {len(seats)} municipalities with a populated place; {len(places)} place names")
+        return {"vintage": "volcado diario de GeoNames", "_files": [FILE], "seats": seats,
+                "places": {k: list(v) for k, v in sorted(places.items())}}  # folded name → [lon, lat, population]
+
+
+def fold(name: str) -> str:
+    """Lower case without accents, for matching place names: "Gijón" → "gijon"."""
+    return unicodedata.normalize("NFD", name).encode("ascii", "ignore").decode().lower().strip()

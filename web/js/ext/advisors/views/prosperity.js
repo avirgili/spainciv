@@ -16,19 +16,19 @@ export function mount(ctx) {
   const { states, metros, counties } = data.levels;
 
   el.insertAdjacentHTML("beforeend", tiles([
-    { label: "Median income", value: dollars(n.median_income), sub: "per household" },
-    { label: "Median home", value: money(n.home_value), sub: `${(n.home_value / n.median_income).toFixed(1)}× income` },
-    { label: "Unemployment", value: pct(n.unemployment), sub: data.vintage },
+    { label: "Renta media", value: dollars(n.median_income), sub: "por hogar" },
+    { label: "Vivienda (valor)", value: money(n.home_value), sub: `${(n.home_value / n.median_income).toFixed(1)}× la renta` },
+    { label: "Paro", value: pct(n.unemployment), sub: "EPA, media de 4 trimestres" },
   ]));
 
   // --- income vs home value -------------------------------------------------------------------------------------
-  const aBody = section(el, { title: "What a home costs", note: "Median home value against median household income. The dashed lines mark 3, 5 and 8 years of income: above them, homes are harder to afford. Drag a rectangle to select places; hover the map to find one here." });
+  const aBody = section(el, { title: "Lo que cuesta una vivienda", note: "Valor de la vivienda frente a la renta por hogar. Las líneas discontinuas marcan 3, 5 y 8 años de renta: por encima, la vivienda es menos asequible. Aún no hay valores de vivienda para España, así que el gráfico sale vacío." });
   const aCtl = document.createElement("div");
   aCtl.className = "adv-row";
   aBody.appendChild(aCtl);
   let level = counties ? "counties" : "metros";
-  segmented(aCtl, { label: "Places", value: level, options: [...(counties ? [{ value: "counties", label: "Counties" }] : []), { value: "metros", label: "Metros" }], onChange: (v) => { level = v; drawAfford(); } });
-  for (const [id, label] of [["income", "Income lens"], ["home", "Home value lens"]]) {
+  segmented(aCtl, { label: "Lugares", value: level, options: [...(counties ? [{ value: "counties", label: "Provincias" }] : []), { value: "metros", label: "Ciudades" }], onChange: (v) => { level = v; drawAfford(); } });
+  for (const [id, label] of [["income", "Lente de renta"], ["home", "Lente de vivienda"]]) {
     const b = lensButton(app, id, label);
     if (b) aCtl.appendChild(b);
   }
@@ -39,34 +39,34 @@ export function mount(ctx) {
   const ratioOf = (r) => (fin(r.v.home_value) && fin(inc(r)) && inc(r) > 0 ? r.v.home_value / inc(r) : null);
   const scatter = createScatter(aBody, {
     height: 310, points: [],
-    x: { label: "Median household income", fmt: money, log: true },
-    y: { label: "Median home value", fmt: money, log: true },
-    size: { label: "Population", fmt: count3, max: 14, min: 1.4 },
+    x: { label: "Renta media por hogar", fmt: money, log: true },
+    y: { label: "Valor de la vivienda", fmt: money, log: true },
+    size: { label: "Población", fmt: count3, max: 14, min: 1.4 },
     refLines: [{ k: 3, label: "3×" }, { k: 5, label: "5×" }, { k: 8, label: "8×" }],
-    color: (c) => ratioColor(c), colorLabel: "Home ÷ income", colorFmt: (v) => `×${(+v).toFixed(1)}`,
+    color: (c) => ratioColor(c), colorLabel: "Vivienda ÷ renta", colorFmt: (v) => `×${(+v).toFixed(1)}`,
     onHover: (p) => { link.hover(p ? rowsHighlight(lv(), [p.row]) : null); affTable.setHot(p ? p.key : null, false); },
     onClick: (p) => lv().focus(p.row),
     onBrush: (set) => {
       const sel = set ? lv().rows.filter((r) => set.has(r.key)) : [];
       link.base(sel.length ? rowsHighlight(lv(), sel, { dim: true }) : null, { frame: sel.length > 1 });
       affTable.setSelected(set);
-      selInfo.innerHTML = sel.length ? `<b>${int(sel.length)}</b> ${level} selected · ${count3(sel.reduce((a, r) => a + (r.v.population || 0), 0))} people ${frameBtn()}<button type="button" class="adv-mini" data-clear>Clear</button>` : "";
+      selInfo.innerHTML = sel.length ? `<b>${int(sel.length)}</b> seleccionados · ${count3(sel.reduce((a, r) => a + (r.v.population || 0), 0))} habitantes ${frameBtn()}<button type="button" class="adv-mini" data-clear>Quitar</button>` : "";
     },
   });
-  aBody.insertAdjacentHTML("beforeend", rampLegend({ ramp: RAMPS.heat, domain: ratioDomain, fmt: (v) => `×${v}`, label: "Home value ÷ income" }));
+  aBody.insertAdjacentHTML("beforeend", rampLegend({ ramp: RAMPS.heat, domain: ratioDomain, fmt: (v) => `×${v}`, label: "Vivienda ÷ renta" }));
   const selInfo = document.createElement("div");
   selInfo.className = "adv-brushinfo";
   aBody.appendChild(selInfo);
   const clearSel = () => { scatter.setSelected(null); affTable.setSelected(null); link.base(null); selInfo.innerHTML = ""; };
   selInfo.addEventListener("click", (e) => { if (e.target.closest("[data-clear]")) clearSel(); });
-  aBody.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Affordability table</h4>`);
+  aBody.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Tabla de asequibilidad</h4>`);
   const affTable = createTable(aBody, {
-    caption: "Home value to income", rank: true, maxHeight: 260, rows: [], search: "Search places",
+    caption: "Vivienda frente a renta", rank: true, maxHeight: 260, rows: [], search: "Buscar lugares",
     columns: [
       { key: "name", label: "Place", align: "l", value: (r) => r.name, html: (r) => `${esc(r.name)} <span class="sub">${esc(r.sub)}</span>` },
-      { key: "inc", label: "Income", value: inc, text: (r) => money(inc(r)) },
-      { key: "home", label: "Home", value: (r) => r.v.home_value, text: (r) => money(r.v.home_value) },
-      { key: "ratio", label: "Ratio", value: (r) => ratioOf(r), html: (r) => fin(ratioOf(r)) ? `<span class="dot" style="background:${ratioColor(ratioOf(r))}"></span>×${ratioOf(r).toFixed(1)}` : "–" },
+      { key: "inc", label: "Renta", value: inc, text: (r) => money(inc(r)) },
+      { key: "home", label: "Vivienda", value: (r) => r.v.home_value, text: (r) => money(r.v.home_value) },
+      { key: "ratio", label: "Relación", value: (r) => ratioOf(r), html: (r) => fin(ratioOf(r)) ? `<span class="dot" style="background:${ratioColor(ratioOf(r))}"></span>×${ratioOf(r).toFixed(1)}` : "–" },
     ],
     sort: { key: "ratio", dir: "desc" },
     onHover: (r) => { link.hover(r ? rowsHighlight(lv(), [r]) : null); scatter.setHot(r ? r.key : null); },
@@ -122,22 +122,22 @@ export function mount(ctx) {
   }
 
   // --- rent -----------------------------------------------------------------------------------------------------
-  const rBody = section(el, { title: "Rent burden by metro", note: `Median rent × 12 ÷ median household income, for metros of ${count3(METRO_MIN)}+ people. A ratio of two medians: renters usually earn less than the median household, so their real burden is higher.` });
+  const rBody = section(el, { title: "Esfuerzo del alquiler por ciudad", note: `Alquiler × 12 ÷ renta por hogar, en ciudades de ${count3(METRO_MIN)}+ habitantes. Aún no hay alquileres para España, así que la lista sale vacía.` });
   const rentRows = (list) => list.map((x) => ({ key: x.r.key, label: x.r.name, sub: `${dollars(x.r.v.median_rent)}/mo`, value: x.v, text: pct(x.v), row: x.r }));
   const rOpts = { onHover: (r) => link.hover(r ? rowsHighlight(metros, [r.row]) : null), onClick: (r) => metros.focus(r.row) };
   const hi = topBy(metros.rows, (r) => r.v.rent_burden, { n: 10, min: METRO_MIN });
   const lo = topBy(metros.rows, (r) => r.v.rent_burden, { n: 5, min: METRO_MIN, asc: true });
   const rmax = Math.max(...hi.map((x) => x.v));
-  rBody.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Heaviest</h4>`);
-  barList(rBody, { ...rOpts, rows: rentRows(hi), max: rmax, ariaLabel: "Heaviest rent burden" });
-  rBody.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Lightest</h4>`);
-  barList(rBody, { ...rOpts, rows: rentRows(lo), max: rmax, ariaLabel: "Lightest rent burden" });
+  rBody.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Mayor esfuerzo</h4>`);
+  barList(rBody, { ...rOpts, rows: rentRows(hi), max: rmax, ariaLabel: "Mayor esfuerzo del alquiler" });
+  rBody.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Menor esfuerzo</h4>`);
+  barList(rBody, { ...rOpts, rows: rentRows(lo), max: rmax, ariaLabel: "Menor esfuerzo del alquiler" });
 
   // --- unemployment ---------------------------------------------------------------------------------------------
-  const uBody = section(el, { title: "Unemployment", note: `Unemployed ÷ civilian labour force (${esc(data.vintage)}). Metros of ${count3(BIG_METRO)}+ people.` });
+  const uBody = section(el, { title: "Paro", note: `Parados ÷ población activa (INE, Encuesta de Población Activa, por provincia). Ciudades de ${count3(BIG_METRO)}+ habitantes.` });
   const uHost = document.createElement("div");
   let uLevel = "states";
-  segmented(uBody, { label: "Areas", value: uLevel, options: [{ value: "states", label: "States" }, { value: "metros", label: "Large metros" }], onChange: (v) => { uLevel = v; drawU(); } });
+  segmented(uBody, { label: "Ámbito", value: uLevel, options: [{ value: "states", label: "Comunidades" }, { value: "metros", label: "Ciudades grandes" }], onChange: (v) => { uLevel = v; drawU(); } });
   uBody.appendChild(uHost);
   function drawU() {
     uHost.innerHTML = "";
@@ -148,7 +148,7 @@ export function mount(ctx) {
     const max = Math.max(...high.map((x) => x.v));
     const mk = (list) => list.map((x) => ({ key: x.r.key, label: x.r.name, sub: uLevel === "metros" ? x.r.sub : "", value: x.v, text: pct(x.v), tone: x.v > n.unemployment * 1.03 ? "bad" : x.v < n.unemployment * 0.97 ? "good" : null, row: x.r }));
     const o = { max, onHover: (r) => link.hover(r ? rowsHighlight(lvU, [r.row]) : null), onClick: (r) => lvU.focus(r.row) };
-    uHost.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Highest</h4>`);
+    uHost.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Más alto</h4>`);
     barList(uHost, { ...o, rows: mk(high) });
     uHost.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Lowest</h4>`);
     barList(uHost, { ...o, rows: mk(low) });
@@ -156,10 +156,10 @@ export function mount(ctx) {
   drawU();
 
   el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["acs_1yr", "acs_5yr"], [
-    `Metro and state figures are ${esc(data.vintage)}; county figures are ${esc(data.countyVintage)} (five years pooled) and run lower in fast-rising markets.`,
-    "Home values are owners' own estimates of what their home would sell for (ACS), not sale prices.",
-    "Rent ÷ income compares two medians from different households; it is a rough guide, not the share of renters who are cost-burdened.",
-    "Poverty uses the official federal thresholds, which are the same everywhere and do not adjust for local living costs.",
+    `Fuentes: ${esc(data.vintage)}. El paro de cada ciudad es el de su provincia; la renta, la de su propio municipio.`,
+    "Todavía no hay datos de precio de la vivienda ni de alquiler para España (el INE no los publica por municipio).",
+    "La renta es la renta neta media por hogar del Atlas de Distribución de Renta del INE, a partir de datos tributarios.",
+    "La EPA es una encuesta: en las provincias pequeñas su margen de error es grande.",
     ...(data.countiesOffMap ? [`${int(data.countiesOffMap)} of the smallest counties are smaller than one hex, so selecting them outlines nothing on the map.`] : []),
   ]));
 

@@ -33,7 +33,7 @@ function countOf(cities, key) {
 function rankBadge(rank, of, label, tip) {
   if (rank == null) return "";
   const tier = rank <= 10 ? "gold" : rank <= 50 ? "silver" : "bronze";
-  return `<div class="cv-rank ${tier}" title="${esc(tip || `${label}: #${rank} of ${of} metro and micro areas (1 = highest)`)}">
+  return `<div class="cv-rank ${tier}" title="${esc(tip || `${label}: #${rank} de ${of} ciudades (1 = el más alto)`)}">
     <span class="cv-medal">#${rank}</span><span class="cv-rank-l">${esc(label)}</span></div>`;
 }
 
@@ -78,9 +78,9 @@ function header(m) {
       </div>
     </div>
     <div class="cv-headline">
-      <div class="cv-big"><span class="lbl">${icon("pop", "👥", { size: 13 })} Population</span><b>${int(c.population)}</b>${growth}</div>
+      <div class="cv-big"><span class="lbl">${icon("pop", "👥", { size: 13 })} Población</span><b>${int(c.population)}</b>${growth}</div>
       <div class="cv-big"><span class="lbl">${icon("y-gold", "💰", { size: 13 })} GDP${c.gdp_year ? ` ${c.gdp_year}` : ""}</span><b>${money(c.gdp)}</b>${
-        perCap != null ? `<span class="cv-sub">${money(perCap)} per person</span>` : ""}</div>
+        perCap != null ? `<span class="cv-sub">${money(perCap)} por persona</span>` : ""}</div>
     </div>
     <div class="cv-ranks" aria-label="Puesto entre ${cities.length} ciudades">
       ${rankBadge(r.population, N("population"), "Población")}
@@ -113,10 +113,10 @@ function citizens(m) {
     : `${pct(empShare)} de los habitantes${usEmpShare != null ? ` · España ${pct(usEmpShare)}` : ""}`;
   const multi = m.tiles.length > 1;
   const tilesNote = multi
-    ? `On the map each metro hex shows <b>≈ residents</b> (county population density × hex area, an estimate) and its
-       <b>main land use</b> (share of the hex's land)${m.residentsSum > 0
-        ? `. Together the ${m.tiles.length} hexes hold about ${compact(m.residentsSum)} people by that estimate` : ""}.`
-    : `This metro fits inside one map hex (about ${compact(m.hexArea)} km²), shown with its city.`;
+    ? `En el mapa, cada hexágono de la ciudad muestra <b>≈ habitantes</b> (densidad de la provincia × superficie del hexágono, una estimación) y su
+       <b>uso del suelo principal</b> (parte del suelo del hexágono)${m.residentsSum > 0
+        ? `. Entre los ${m.tiles.length} hexágonos suman unas ${compact(m.residentsSum)} personas según esa estimación` : ""}.`
+    : `Esta ciudad cabe en un hexágono del mapa (unos ${compact(m.hexArea)} km²).`;
   return `
   <section class="cv-sec" id="cv-citizens" data-sec="citizens" aria-labelledby="cv-h-citizens">
     <h3 id="cv-h-citizens">${icon("pop", "👥", { size: 15 })}Ciudadanos</h3>
@@ -174,7 +174,7 @@ export function countiesTable(m, data) {
 function districts(m) {
   return `
   <section class="cv-sec" id="cv-districts" data-sec="districts" aria-labelledby="cv-h-districts">
-    <h3 id="cv-h-districts">${icon("l-developed", "🏙", { size: 15 })}Districts</h3>
+    <h3 id="cv-h-districts">${icon("l-developed", "🏙", { size: 15 })}Distritos</h3>
     <div data-districts>${districtsHtml(m, undefined, null)}</div>
   </section>`;
 }
@@ -192,7 +192,7 @@ function economy(m) {
     return `<div class="cv-yield" style="--yc:${esc(y.color)}" title="${esc(y.label)}: ${esc(y.description || "")}">
       <div class="ico">${glyph(y, 20)}</div><div class="val">${yieldValue(y, v)}</div>
       <div class="lbl">${esc(y.key === "gold" ? "GDP" : y.label)}</div>
-      ${rk != null ? `<div class="rk">#${rk} <small>of ${countOf(cities, y.key)}</small></div>` : ""}</div>`;
+      ${rk != null ? `<div class="rk">#${rk} <small>de ${countOf(cities, y.key)}</small></div>` : ""}</div>`;
   }).join("");
   const gi = m.gdpInds;
   const maxShare = gi.length ? Math.max(...gi.map((d) => Math.max(d.share, d.natShare))) : 1;
@@ -211,9 +211,9 @@ function economy(m) {
     </div>`;
   return `
   <section class="cv-sec" id="cv-economy" data-sec="economy" aria-labelledby="cv-h-economy">
-    <h3 id="cv-h-economy">${icon("y-gold", "💰", { size: 15 })}Economy</h3>
+    <h3 id="cv-h-economy">${icon("y-gold", "💰", { size: 15 })}Economía</h3>
     <div class="cv-gdp">
-      <div><span class="lbl">GDP${c.gdp_year ? ` (${c.gdp_year})` : ""}</span><b>${money(c.gdp)}</b>${r.gdp != null ? `<small>#${r.gdp} of ${countOf(cities, "gdp")}</small>` : ""}</div>
+      <div><span class="lbl">PIB${c.gdp_year ? ` (${c.gdp_year})` : ""}</span><b>${money(c.gdp)}</b>${r.gdp != null ? `<small>#${r.gdp} de ${countOf(cities, "gdp")}</small>` : ""}</div>
       <div><span class="lbl">PIB por persona</span><b>${money(perCap)}</b>${
         usPerCap ? `<small class="${perCap >= usPerCap ? "good" : "bad"}">España ${money(usPerCap)}</small>` : ""}</div>
       <div><span class="lbl">Parte del PIB de España</span><b>${c.gdp != null && n.gdp ? pct(c.gdp / n.gdp, 2) : "–"}</b><small>${pct(c.population / n.population, 2)} de la población</small></div>
@@ -222,9 +222,9 @@ function economy(m) {
     <div class="cv-yields">${yields}</div>
     <h4 class="cv-h4">PIB por sector <span class="muted">marca = proporción de España</span></h4>
     ${gi.length ? `<div class="cv-inds">${gi.slice(0, 8).map(gdpRow).join("")}</div>
-      ${gi.length > 8 ? `<details class="cv-more"><summary>All ${gi.length} industries</summary><div class="cv-inds">${gi.slice(8).map(gdpRow).join("")}</div></details>` : ""}`
+      ${gi.length > 8 ? `<details class="cv-more"><summary>Los ${gi.length} sectores</summary><div class="cv-inds">${gi.slice(8).map(gdpRow).join("")}</div></details>` : ""}`
       : `<p class="muted cv-note">Sin desglose por sectores para esta ciudad.</p>`}
-    <p class="cv-note">${esc(nat.gdp_vintage || "BEA GDP by county")}, current dollars, counted where the work is done; shares are of the metro's total GDP. ×N = the industry's share of GDP compared with its share of U.S. GDP.${
+    <p class="cv-note">${esc(nat.gdp_vintage || "")}, euros corrientes, contado donde se produce; las proporciones son del PIB total de la ciudad. ×N = la parte del PIB de ese sector comparada con su parte en España.${
       gi.some((d) => d.estimated) ? " ≈ includes an estimate where BEA withholds a small county's figure (its sector total, split in U.S. proportions)." : ""}${
       gi.some((d) => d.undisclosed) ? " Undisclosed = GDP that BEA withholds for confidentiality." : ""}</p>
   </section>`;
@@ -234,7 +234,7 @@ function economy(m) {
 function workforce(m) {
   const cards = m.inds.map((d) => {
     const spec = d.lq != null && d.lq >= 1.25;
-    return `<div class="cv-bld${spec ? " spec" : ""}" title="${esc(d.label)}: ${int(d.jobs)} residents work here (${pct(d.share)}; U.S. ${pct(d.natShare)})">
+    return `<div class="cv-bld${spec ? " spec" : ""}" title="${esc(d.label)}: ${int(d.jobs)} ocupados (${pct(d.share)}; España ${pct(d.natShare)})">
       ${medallion(d.icon, "•", d.color, 17)}
       <div class="cv-bld-t"><span class="cv-bld-n">${esc(d.short)}</span>
         <span class="cv-bld-v">${compact(d.jobs)} <small>${pct(d.share, 1)}</small></span></div>
@@ -243,7 +243,7 @@ function workforce(m) {
   }).join("");
   return `
   <section class="cv-sec" id="cv-workforce" data-sec="workforce" aria-labelledby="cv-h-workforce">
-    <h3 id="cv-h-workforce">${icon("y-production", "⚙️", { size: 15 })}Workforce</h3>
+    <h3 id="cv-h-workforce">${icon("y-production", "⚙️", { size: 15 })}Empleo</h3>
     <p class="cv-lead">Dónde trabajan los ${int(m.city.employed)} ocupados estimados de la ciudad, por sector. <span class="cv-lq hi">×N</span> compara la proporción de empleo de cada sector con la de España.</p>
     <div class="cv-blds">${cards || `<p class="muted cv-note">Sin datos de sectores.</p>`}</div>
     <p class="cv-note">${esc(m.nation.vintage)}, table C24030 (where residents work, by where they live). The map's districts come from jobs counted where the employers are (BLS QCEW): see Districts.</p>
@@ -271,7 +271,7 @@ function resources(m) {
     : `<p class="muted cv-note">No hay recursos cartografiados en esta ciudad.</p>`;
   return `
   <section class="cv-sec" id="cv-resources" data-sec="resources" aria-labelledby="cv-h-resources">
-    <h3 id="cv-h-resources">${icon("resources", "⛏️", { size: 15 })}Resources</h3>
+    <h3 id="cv-h-resources">${icon("resources", "⛏️", { size: 15 })}Recursos</h3>
     ${summary}
     <div class="cv-sites">${list}</div>
     ${m.sites.length ? `<p class="cv-note">Sites whose hex centre lies in one of the metro's counties. Mapped sites only, not the metro's full capacity.</p>` : ""}
@@ -298,7 +298,7 @@ export function compareTable(m, set = "size") {
   const rows = [m.city, ...m.peers];
   const cols = COMPARE[set] || COMPARE.size;
   const max = cols.map(([, f]) => Math.max(...rows.map((c) => Math.abs(f(c) ?? 0))) || 1);
-  return `<div class="cv-cmp" role="table" aria-label="${esc(m.city.name)} and its peers">
+  return `<div class="cv-cmp" role="table" aria-label="${esc(m.city.name)} y ciudades parecidas">
     <div class="cv-cmp-r cv-cmp-h" role="row"><span role="columnheader">Ciudad</span>${cols.map(([l]) => `<span role="columnheader">${esc(l)}</span>`).join("")}</div>
     ${rows.map((c, k) => `<div class="cv-cmp-r${k === 0 ? " me" : ""}" role="row">
       <span role="cell">${k === 0 ? `<b class="cv-cmp-n">${esc(c.name)}</b>` : `<button type="button" class="cv-cmp-n" data-peer="${esc(c.id)}" title="Abrir la ficha de ${esc(c.full || c.name)}">${esc(c.name)}</button>`}<small>${esc((c.states || []).join("–"))}</small></span>
@@ -314,7 +314,7 @@ export function compareTable(m, set = "size") {
 function compare(m) {
   return `
   <section class="cv-sec" id="cv-compare" data-sec="compare" aria-labelledby="cv-h-compare">
-    <h3 id="cv-h-compare">${icon("layers", "⚖️", { size: 15 })}Compare</h3>
+    <h3 id="cv-h-compare">${icon("layers", "⚖️", { size: 15 })}Comparar</h3>
     <p class="cv-lead">Las ${m.peers.length} ciudades más parecidas en población. Haz clic en una para abrirla.</p>
     <div class="cv-seg" role="group" aria-label="Indicadores">
       <button type="button" data-set="size" aria-pressed="true">Tamaño y riqueza</button>
@@ -326,8 +326,7 @@ function compare(m) {
 
 function footer(m) {
   const nat = m.nation;
-  return `<div class="cv-foot">Fuentes: ${esc(nat.vintage)}${nat.gdp_vintage ? `; GDP: ${esc(nat.gdp_vintage)}` : ""}; Census population
-    estimates; ACS 5-year county estimates; EIA, MSHA and USGS sites. Ranks are among all ${m.cityList.length} metro and micro areas on the map.
+  return `<div class="cv-foot">Fuentes: ${esc(nat.vintage)}${nat.gdp_vintage ? `; PIB: ${esc(nat.gdp_vintage)}` : ""}. Los puestos son entre las ${m.cityList.length} ciudades del mapa.
     <a href="#" data-pedia>Almanaque ›</a></div>`;
 }
 

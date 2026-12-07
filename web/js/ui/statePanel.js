@@ -43,9 +43,9 @@ export function openStatePanel(idx, ctx) {
       hasEcon && { title: "Servicios y vivienda", html: amenities(st, n) + gdpRow(st) },
       st.jobs && { title: "Principales sectores · dónde trabaja la gente", html: industries(st, nation, 8) },
       { title: "Ciudades más grandes", html: cityRows },
-      !hasEcon && { title: "Data", html: `<p class="muted">Las estadísticas por comunidad aún no están en estos datos (falta states.json).</p>` },
+      !hasEcon && { title: "Datos", html: `<p class="muted">Las estadísticas por comunidad aún no están en estos datos (falta states.json).</p>` },
     ],
-    foot: `Source: ${esc(nation.vintage)}${nation.gdp_vintage ? `; GDP: ${esc(nation.gdp_vintage)}` : ""}. Ranks are among the ${count} mapped states + DC (1 = largest).`,
+    foot: `Fuentes: ${esc(nation.vintage)}${nation.gdp_vintage ? `; PIB: ${esc(nation.gdp_vintage)}` : ""}. Los puestos son entre las ${count} comunidades del mapa (1 = la mayor).`,
     onClose: ctx.onClose,
     onPedia: ctx.onPedia,
     wire(panel) {

@@ -16,9 +16,9 @@ export function mount(ctx) {
   const yrs = n.growth_years || [];
 
   el.insertAdjacentHTML("beforeend", tiles([
-    { label: "Residents", value: count3(n.population), sub: data.vintage },
-    { label: `Growth ${yrs.join("–")}`, value: signedPct(n.growth, 2), sub: "Census estimates" },
-    { label: "Metros & micros", value: int(metros.rows.length), sub: counties ? `${int(counties.rows.length)} counties` : "" },
+    { label: "Habitantes", value: count3(n.population), sub: "padrón municipal" },
+    { label: `Crecimiento ${yrs.join("–")}`, value: signedPct(n.growth, 2), sub: "padrón (Eurostat LAU)" },
+    { label: "Ciudades", value: int(metros.rows.length), sub: counties ? `${int(counties.rows.length)} provincias` : "" },
   ]));
 
   // --- the map: growth by default, so the map tells the same story as the first chart ---------------------------
@@ -30,16 +30,16 @@ export function mount(ctx) {
   const picker = mapPicker(ctx, mapRow, {
     value: "growth",
     options: [
-      { value: "growth", label: "Growth", lens: () => growthLens(data, gLevel) },
-      ...(counties ? [lensOpt("density", "Density", "density"), lensOpt("age", "Age", "age"), lensOpt("foreign_born", "Born abroad", "foreign_born")] : []),
-      { value: "terrain", label: "Terrain", lens: () => null },
+      { value: "growth", label: "Crecimiento", lens: () => growthLens(data, gLevel) },
+      ...(counties ? [lensOpt("density", "Densidad", "density"), lensOpt("age", "Edad", "age"), lensOpt("foreign_born", "Nacidos fuera", "foreign_born")] : []),
+      { value: "terrain", label: "Terreno", lens: () => null },
     ],
   });
 
   // --- growth ---------------------------------------------------------------------------------------------------
-  const gBody = section(el, { title: "Who is growing, who is shrinking", note: `Population change ${yrs.join("–")} from one vintage of the Census population estimates, on today's borders. Metros of ${count3(METRO_MIN)}+ people.` });
+  const gBody = section(el, { title: "Quién crece y quién pierde población", note: `Cambio de población ${yrs.join("–")} según el padrón municipal (Eurostat LAU). Ciudades de ${count3(METRO_MIN)}+ habitantes.` });
   const gHost = document.createElement("div");
-  segmented(gBody, { label: "Areas", value: gLevel, options: [{ value: "metros", label: "Metros" }, { value: "states", label: "States" }], onChange: (v) => { gLevel = v; drawGrowth(); if (picker.value === "growth") picker.refresh(); } });
+  segmented(gBody, { label: "Ámbito", value: gLevel, options: [{ value: "metros", label: "Ciudades" }, { value: "states", label: "Comunidades" }], onChange: (v) => { gLevel = v; drawGrowth(); if (picker.value === "growth") picker.refresh(); } });
   gBody.appendChild(gHost);
   function drawGrowth() {
     gHost.innerHTML = "";
@@ -54,15 +54,15 @@ export function mount(ctx) {
       onHover: (r) => link.hover(r ? rowsHighlight(lv, [r.row]) : null),
       onClick: (r) => lv.focus(r.row),
     };
-    gHost.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Fastest growing</h4>`);
-    barList(gHost, { ...opts, rows: mk(fast), ariaLabel: "Fastest growing" });
-    gHost.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">${slow.every((x) => x.v < 0) ? "Shrinking" : "Slowest growing"}</h4>`);
-    barList(gHost, { ...opts, rows: mk(slow), ariaLabel: "Slowest growing" });
+    gHost.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Las que más crecen</h4>`);
+    barList(gHost, { ...opts, rows: mk(fast), ariaLabel: "Las que más crecen" });
+    gHost.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">${slow.every((x) => x.v < 0) ? "Las que pierden población" : "Las que menos crecen"}</h4>`);
+    barList(gHost, { ...opts, rows: mk(slow), ariaLabel: "Las que menos crecen" });
   }
   drawGrowth();
 
   if (!counties) {
-    el.insertAdjacentHTML("beforeend", `<p class="adv-empty pad">counties.json is not built, so the county charts are missing.</p>`);
+    el.insertAdjacentHTML("beforeend", `<p class="adv-empty pad">Los gráficos por provincia aún no están disponibles para España (falta counties.json).</p>`);
     el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["acs_1yr", "pep_population"], []));
     return {};
   }
@@ -150,8 +150,8 @@ export function mount(ctx) {
   selInfo.addEventListener("click", (e) => { if (e.target.closest("[data-clear]")) { scatter.setSelected(null); link.base(null); selInfo.innerHTML = ""; } });
 
   el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["acs_1yr", "pep_population", "acs_5yr", "census_gazetteer"], [
-    "The growth map colours metro and micro areas by their own change; grey hexes are outside them. Switch the chart to States to colour every hex by its state.",
-    `Growth uses Census population estimates; the population totals are ${esc(data.vintage)}. They are different estimates and do not divide exactly.`,
+    "El mapa de crecimiento colorea cada ciudad por su propio cambio; los hexágonos grises quedan fuera de ellas. Cambia el gráfico a Comunidades para colorear cada hexágono por su comunidad.",
+    `El crecimiento compara el padrón de dos años (Eurostat LAU); los totales de población son ${esc(data.vintage)}.`,
     `County figures are ${esc(data.countyVintage)} averages (five years pooled), so they lag the 1-year metro and state numbers.`,
     "A county's dot shows its median age; the median of a group of counties is not the average of their medians.",
     ...(data.countiesOffMap ? [`${int(data.countiesOffMap)} of the smallest counties are smaller than one hex, so selecting them outlines nothing on the map.`] : []),

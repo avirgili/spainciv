@@ -62,7 +62,7 @@ class GiscoLau(Source):
         print(f"    {len(municipalities)} municipalities, {total:,} inhabitants; "
               f"{sum(m[f'population_{GROWTH_FROM}'] is None for m in municipalities.values())} without {GROWTH_FROM} data")
         return {
-            "vintage": f"LAU {YEAR}, population on 1 January {YEAR} (and {GROWTH_FROM})",
+            "vintage": f"padrón a 1 de enero de {YEAR} y {GROWTH_FROM} (Eurostat LAU)",
             "year": YEAR,
             "growth_from": GROWTH_FROM,
             "_files": [_file(YEAR), _file(GROWTH_FROM)],

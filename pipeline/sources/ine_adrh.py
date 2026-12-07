@@ -98,7 +98,7 @@ class IneAdrh(Source):
         year = max(years)
         print(f"    income for {len(municipalities)} municipalities from {len(ids)} tables, year {year}")
         return {
-            "vintage": f"ADRH, renta de {year}",
+            "vintage": f"renta: INE ADRH {year}",
             "_files": files,
             "year": year,
             "municipalities": municipalities,  # INE code → {per_household, per_person, median_per_unit} (euros)

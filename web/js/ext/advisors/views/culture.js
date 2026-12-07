@@ -9,11 +9,11 @@ import { rowsHighlight } from "../core/data.js";
 import { frameBox, focusPoint } from "../core/frame.js";
 
 const KIND = {
-  natural: { label: "Nature", color: "#6aa84f" },
-  university: { label: "Universities", color: "#4a86d6" },
-  landmark: { label: "Landmarks", color: "#e0b54c" },
+  natural: { label: "Naturaleza", color: "#6aa84f" },
+  university: { label: "Universidades", color: "#4a86d6" },
+  landmark: { label: "Monumentos", color: "#e0b54c" },
 };
-const RULE_TITLE = { national_park: "National parks", park_unit: "Other park units", research_university: "Research universities", landmark: "Landmarks" };
+const RULE_TITLE = { national_park: "Parques Nacionales", park_unit: "Otros parques", research_university: "Universidades", landmark: "Monumentos", world_heritage: "Patrimonio de la Humanidad" };
 const DIS_COLOR = { hurricane: "#4f9ad6", flood: "#2fa4b8", fire: "#e8774a", severe_storm: "#9a7bc9", winter: "#c9dcef", other: "#9a9aa8" };
 
 export async function mount(ctx) {
@@ -37,11 +37,11 @@ export async function mount(ctx) {
   el.appendChild(tileEl);
   const drawTiles = (dis) => {
     tileEl.innerHTML = tiles([
-      { label: "Wonders", value: int(wonders.length), sub: (() => { const byRule = (...ids) => wonders.filter((w) => ids.includes(w.rule)).length; return `${byRule("national_park", "park_unit")} park units · ${byRule("research_university")} universities · ${byRule("landmark")} landmarks`; })() },
-      { label: "Park visits", value: count3(won?.national?.park_visits), sub: `all NPS units, ${won?.national?.park_visits_year || ""}` },
+      { label: "Maravillas", value: int(wonders.length), sub: (() => { const byRule = (...ids) => wonders.filter((w) => ids.includes(w.rule)).length; return `${byRule("national_park", "park_unit")} parques nacionales · ${byRule("world_heritage", "landmark")} de Patrimonio de la Humanidad`; })() },
+      { label: "Visitantes de los parques", value: count3(won?.national?.park_visits), sub: `${won?.national?.parks_with_visits ?? ""} parques con dato, hasta ${won?.national?.park_visits_year || ""}` },
       dis?.noaa?.national
         ? { label: "$1B+ disasters", value: int(dis.noaa.national.events), sub: `${dis.noaa.years?.join("–") || ""} · ${money(dis.noaa.national.cost_usd)}` }
-        : { label: "Adherents ≈", value: fin(adherents) ? `${adherents.toFixed(0)} / 100` : "–", sub: "residents, 2020 congregations" },
+        : { label: "Fieles ≈", value: fin(adherents) ? `${adherents.toFixed(0)} / 100` : "–", sub: "aún sin datos de España" },
     ]);
   };
   drawTiles(null);
@@ -52,11 +52,11 @@ export async function mount(ctx) {
   const picker = mapPicker(ctx, mapRow, {
     value: "terrain",
     options: [
-      { value: "terrain", label: "Terrain", lens: () => null },
+      { value: "terrain", label: "Terreno", lens: () => null },
       ...(lensFaith ? [{ value: "faith", label: "Faith", lens: () => "faith" }] : []),
       ...(lensTrad ? [{ value: "trad", label: "Tradition", lens: () => "faith_tradition" }] : []),
       ...(lensAmen ? [{ value: "amen", label: "Amenities", lens: () => "amenities" }] : []),
-      ...(lensDis ? [{ value: "dis", label: "Disasters", lens: () => "disasters" }] : []),
+      ...(lensDis ? [{ value: "dis", label: "Catástrofes", lens: () => "disasters" }] : []),
     ],
   });
 
@@ -64,16 +64,16 @@ export async function mount(ctx) {
   let wonderBars = [];
   const bubbles = ctx.bubbles("wonders", {
     rMax: 9, minR: 9, alpha: 0.28,
-    tip: (b) => `<b>${esc(b.it.name)}</b><br>${esc(RULE_TITLE[b.it.rule] || b.it.kind)} #${b.it.rank} · ${esc(metricText(b.it))}${b.it.curated ? `<br><span class="sub">hand-picked, not ranked by data</span>` : ""}`,
+    tip: (b) => `<b>${esc(b.it.name)}</b><br>${esc(RULE_TITLE[b.it.rule] || b.it.kind)} #${b.it.rank} · ${esc(metricText(b.it))}${b.it.curated ? `<br><span class="sub">elegido a mano, no clasificado por datos</span>` : ""}`,
     onHover: (b) => { for (const w of wonderBars) w.setHot(b ? b.key : null); },
     onClick: (b) => flyTo(b.it),
   });
   if (won && wonders.length) {
-    const wBody = section(el, { title: "Wonders", kicker: "Each chosen by a published rule", note: "Hover a wonder to find it on the map; click to fly there. Parks are ranked by recreation visits, universities by research spending; landmarks are a hand-picked list." });
+    const wBody = section(el, { title: "Maravillas", kicker: "Cada una elegida por una regla publicada", note: "Pasa el ratón por una maravilla para encontrarla en el mapa; haz clic para ir allí. Los Parques Nacionales se ordenan por año de declaración; el Patrimonio de la Humanidad, por año de inscripción." });
     let kind = "all";
     segmented(wBody, {
-      label: "Kind", value: kind,
-      options: [{ value: "all", label: "All" }, ...Object.entries(KIND).filter(([k]) => byKind(k)).map(([k, v]) => ({ value: k, label: v.label }))],
+      label: "Tipo", value: kind,
+      options: [{ value: "all", label: "Todas" }, ...Object.entries(KIND).filter(([k]) => byKind(k)).map(([k, v]) => ({ value: k, label: v.label }))],
       onChange: (v) => { kind = v; drawWonders(); },
     });
     const wHost = mk("div");
@@ -88,7 +88,7 @@ export async function mount(ctx) {
         wHost.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">${esc(RULE_TITLE[rule.id] || rule.id)}</h4><p class="adv-note adv-rule">${esc(rule.text)}</p>`);
         const host = mk("div");
         wHost.appendChild(host);
-        const val = (w) => (w.kind === "university" ? w.metrics?.rd_usd : w.kind === "natural" ? w.metrics?.visits : null);
+        const val = (w) => (w.kind === "university" ? w.metrics?.rd_usd : w.rule === "national_park" ? w.metrics?.visits : null);
         wonderBars.push(barList(host, {
           rank: !rule.curated, compact: true, ariaLabel: RULE_TITLE[rule.id] || rule.id,
           rows: list.map((w) => ({ key: w.key, label: w.short || w.name, full: w.name, sub: w.state, value: val(w), text: metricText(w), color: KIND[w.kind]?.color })),
@@ -103,8 +103,8 @@ export async function mount(ctx) {
       bubbles.set(vis.filter((w) => fin(w.x) && fin(w.y)).map((w) => ({ key: w.key, x: w.x, y: w.y, value: 1, color: KIND[w.kind]?.color || "#ccc", it: w })), { vMax: 1 });
     }
     drawWonders();
-    wBody.insertAdjacentHTML("beforeend", `<p class="adv-note">Map markers: <i class="dot" style="background:${KIND.natural.color}"></i>natural · <i class="dot" style="background:${KIND.university.color}"></i>university · <i class="dot" style="background:${KIND.landmark.color}"></i>landmark.</p>`);
-  } else el.insertAdjacentHTML("beforeend", `<p class="adv-empty pad">wonders.json is not built.</p>`);
+    wBody.insertAdjacentHTML("beforeend", `<p class="adv-note">Marcas del mapa: <i class="dot" style="background:${KIND.natural.color}"></i>naturaleza · <i class="dot" style="background:${KIND.landmark.color}"></i>monumento.</p>`);
+  } else el.insertAdjacentHTML("beforeend", `<p class="adv-empty pad">Aún no hay maravillas (Patrimonio de la Humanidad, parques nacionales) para España.</p>`);
   function flyTo(w) {
     if (!w) return;
     if (w.cells && w.cells.length > 2) {
@@ -186,18 +186,16 @@ export async function mount(ctx) {
   }
 
   // --- disasters (lazy) -----------------------------------------------------------------------------------------
-  const dSec = section(el, { title: "Disasters", kicker: "FEMA declarations · NOAA billion-dollar events" });
+  const dSec = section(el, { title: "Catástrofes", kicker: "Catástrofes naturales" });
   dSec.innerHTML = `<p class="adv-loading">Reading the disaster records…</p>`;
   const srcEl = mk("div");
   el.appendChild(srcEl);
   const drawSources = (dis) => {
     srcEl.innerHTML = sourcesHtml(data, [...(won?.sources || []), "usrc_2020", "cdc_places", ...(dis?.sources || ["fema_declarations", "noaa_billions"])], [
-      `Faith: ${esc(lensFaith?.note || "counts adherents of congregations where they worship, not residents' beliefs.")}`,
-      `Amenities: ${esc(lensAmen?.note || "model-based estimates, not a happiness survey.")}`,
-      "A FEMA declaration is an administrative act that unlocks federal aid, not a measure of damage; Connecticut's planning regions count a disaster declared for any old county they overlap, which can overstate them.",
-      "NOAA billion-dollar events span several states: a state's cost is its share of the events that touched it, and state figures must not be added up.",
-      "Park visits are counted differently by unit type, so parks are ranked only within their own rule. Landmarks are an editorial choice.",
-      "University R&D includes medical schools; a few universities report together with their medical centre.",
+      "Los visitantes de cada parque son los que recoge Wikidata (de la Red de Parques Nacionales); no todos los parques tienen el dato del mismo año.",
+      "La superficie de los parques en el mapa es aproximada: un círculo de su área alrededor de su posición.",
+      "Los sitios de Patrimonio en serie o compartidos con otros países (el Camino de Santiago, los hayedos, Almadén) se dibujan en una de sus partes españolas.",
+      "Aún no hay datos de religión, bienestar ni catástrofes naturales para España.",
     ]);
   };
   drawSources(null);
@@ -205,7 +203,7 @@ export async function mount(ctx) {
   // The disaster records arrive after the rest of the dashboard is up (the view may be gone by then).
   disastersP.then((dis) => {
     if (!active()) return;
-    if (!dis) dSec.innerHTML = `<p class="adv-empty">disasters.json is not built.</p>`;
+    if (!dis) dSec.innerHTML = `<p class="adv-empty">Aún no hay datos de catástrofes naturales para España.</p>`;
     else drawDisasters(dis);
     drawTiles(dis);
     drawSources(dis);
@@ -343,9 +341,12 @@ export async function mount(ctx) {
 function metricText(w) {
   const m = w.metrics || {};
   if (w.kind === "university") return fin(m.rd_usd) ? `${money(m.rd_usd)} R&D` : "–";
-  if (w.kind === "natural") return fin(m.visits) ? `${count3(m.visits)} visits` : "–";
-  if (fin(m.visits)) return `${count3(m.visits)} visits`;
-  return fin(m.designated) ? `landmark since ${m.designated}` : "landmark";
+  if (fin(m.inscribed)) return `Patrimonio desde ${m.inscribed}`;
+  if (m.unesco_id) return "Patrimonio de la Humanidad";
+  if (w.rule === "national_park") return [fin(m.founded) ? `desde ${m.founded}` : "", fin(m.area_km2) ? `${count3(m.area_km2)} km²` : ""].filter(Boolean).join(" · ") || "–";
+  if (w.kind === "natural") return fin(m.visits) ? `${count3(m.visits)} visitantes` : fin(m.area_km2) ? `${count3(m.area_km2)} km²` : "–";
+  if (fin(m.visits)) return `${count3(m.visits)} visitantes`;
+  return fin(m.designated) ? `monumento desde ${m.designated}` : "monumento";
 }
 
 const titleCase = (s) => String(s || "").toLowerCase().replace(/\b([a-z])/g, (c) => c.toUpperCase()).replace(/\b(And|Of|The|In)\b/g, (w) => w.toLowerCase());
