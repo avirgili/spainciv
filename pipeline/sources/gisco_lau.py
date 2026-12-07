@@ -1,4 +1,5 @@
-"""Population of every Spanish municipality (LAU 2024) from Eurostat GISCO's attribute table.
+"""Population of every Spanish municipality (LAU) from Eurostat GISCO's attribute tables, for two years: the latest
+(city population) and an earlier one (population growth).
 
 GISCO_ID is "ES_" + the INE municipality code (2-digit province + 3-digit municipality, e.g. ES_28079 = Madrid), the
 same code GeoNames uses for Spanish municipalities, which places the towns on the map (source `geonames_es`).
@@ -9,45 +10,61 @@ import csv
 from ..core.source import Source, SourceInfo
 
 YEAR = 2023  # the 2024 edition has no population for Spain yet (all zeros)
-FILE = f"LAU_RG_01M_{YEAR}_4326.csv"
-URL = f"https://gisco-services.ec.europa.eu/distribution/v2/lau/csv/{FILE}"
+GROWTH_FROM = 2021  # growth = population(YEAR) / population(GROWTH_FROM) - 1
 COUNTRY = "ES"
+
+
+def _file(year: int) -> str:
+    return f"LAU_RG_01M_{year}_4326.csv"
 
 
 class GiscoLau(Source):
     info = SourceInfo(
         id="gisco_lau",
-        title=f"Unidades administrativas locales (LAU) {YEAR}: municipios y población",
+        title=f"Unidades administrativas locales (LAU) {GROWTH_FROM} y {YEAR}: municipios y población",
         publisher="Eurostat GISCO",
         homepage="https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units/local-administrative-units",
         license="© EuroGeographics por los límites administrativos; reutilización libre citando la fuente",
-        description=f"Todos los municipios de España con su población de {YEAR} (Padrón continuo, comunicado por el INE "
-        "a Eurostat) y su superficie. Los municipios más grandes son las ciudades del mapa.",
-        used_for=["Población de las ciudades", "Población de España"],
+        description=f"Todos los municipios de España con su población a 1 de enero de {YEAR} y de {GROWTH_FROM} (Padrón "
+        "continuo, comunicado por el INE a Eurostat) y su superficie. Los municipios más grandes son las ciudades del "
+        f"mapa; su crecimiento es el cambio de población entre {GROWTH_FROM} y {YEAR}.",
+        used_for=["Población de las ciudades", "Población de España", "Crecimiento de la población"],
     )
 
     def fetch(self, force=False):
-        self.download(URL, FILE, force=force)
+        for year in (YEAR, GROWTH_FROM):
+            self.download(f"https://gisco-services.ec.europa.eu/distribution/v2/lau/csv/{_file(year)}", _file(year), force=force)
+
+    def _read(self, year: int) -> dict:
+        out = {}
+        with open(self.raw_dir / _file(year), newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                if row["CNTR_CODE"] == COUNTRY:
+                    out[row["GISCO_ID"].split("_", 1)[1]] = row
+        total = sum(int(float(r[f"POP_{year}"])) for r in out.values())
+        if total < 40_000_000:
+            raise ValueError(f"LAU {year} has only {total:,} inhabitants for Spain: population not filled in yet")
+        return out
 
     def process(self):
+        latest, earlier = self._read(YEAR), self._read(GROWTH_FROM)
         municipalities = {}
-        with open(self.raw_dir / FILE, newline="", encoding="utf-8") as f:
-            for row in csv.DictReader(f):
-                if row["CNTR_CODE"] != COUNTRY:
-                    continue
-                code = row["GISCO_ID"].split("_", 1)[1]
-                municipalities[code] = {
-                    "name": row["LAU_NAME"].strip(),
-                    "population": int(float(row[f"POP_{YEAR}"])),
-                    "area_km2": round(float(row["AREA_KM2"]), 2),
-                }
+        for code, row in latest.items():
+            before = earlier.get(code)
+            municipalities[code] = {
+                "name": row["LAU_NAME"].strip(),
+                "population": int(float(row[f"POP_{YEAR}"])),
+                # None when the municipality did not exist with this code then (a merger or a split)
+                f"population_{GROWTH_FROM}": int(float(before[f"POP_{GROWTH_FROM}"])) if before else None,
+                "area_km2": round(float(row["AREA_KM2"]), 2),
+            }
         total = sum(m["population"] for m in municipalities.values())
-        if total < 40_000_000:
-            raise ValueError(f"LAU {YEAR} has only {total:,} inhabitants for Spain: population not filled in yet")
-        print(f"    {len(municipalities)} municipalities, {total:,} inhabitants")
+        print(f"    {len(municipalities)} municipalities, {total:,} inhabitants; "
+              f"{sum(m[f'population_{GROWTH_FROM}'] is None for m in municipalities.values())} without {GROWTH_FROM} data")
         return {
-            "vintage": f"LAU {YEAR}, population on 1 January {YEAR}",
+            "vintage": f"LAU {YEAR}, population on 1 January {YEAR} (and {GROWTH_FROM})",
             "year": YEAR,
-            "_files": [FILE],
+            "growth_from": GROWTH_FROM,
+            "_files": [_file(YEAR), _file(GROWTH_FROM)],
             "municipalities": municipalities,
         }

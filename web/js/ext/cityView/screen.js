@@ -58,7 +58,7 @@ function header(m) {
     : `<span class="chip">${esc(s.abbr)}</span>`)).join("");
   const g = Number.isFinite(c.growth) ? c.growth : null;
   const yrs = Array.isArray(c.growth_years) ? c.growth_years : null;
-  const growth = g == null ? "" : `<span class="cv-growth ${g >= 0 ? "good" : "bad"}" title="Population change ${yrs ? `${yrs[0]}–${yrs[1]}` : ""}, Census population estimates. U.S.: ${signed(n.growth)}">${g >= 0 ? "▲" : "▼"} ${Math.abs(g * 100).toFixed(1)}%${yrs ? ` <small>since ${yrs[0]}</small>` : ""}</span>`;
+  const growth = g == null ? "" : `<span class="cv-growth ${g >= 0 ? "good" : "bad"}" title="Cambio de población ${yrs ? `${yrs[0]}–${yrs[1]}` : ""} (padrón, Eurostat LAU). España: ${signed(n.growth)}">${g >= 0 ? "▲" : "▼"} ${Math.abs(g * 100).toFixed(1)}%${yrs ? ` <small>desde ${yrs[0]}</small>` : ""}</span>`;
   const perCap = c.gdp != null && c.population ? c.gdp / c.population : null;
   const r = c.ranks || {};
   const N = (k) => countOf(cities, k);
@@ -119,19 +119,19 @@ function citizens(m) {
     : `This metro fits inside one map hex (about ${compact(m.hexArea)} km²), shown with its city.`;
   return `
   <section class="cv-sec" id="cv-citizens" data-sec="citizens" aria-labelledby="cv-h-citizens">
-    <h3 id="cv-h-citizens">${icon("pop", "👥", { size: 15 })}Citizens</h3>
+    <h3 id="cv-h-citizens">${icon("pop", "👥", { size: 15 })}Ciudadanos</h3>
     <div class="cv-citizens" data-citizens>${citizensHtml(m, undefined)}</div>
     <h4 class="cv-h4">Población</h4>
     <div class="cv-card">
       <div class="cv-card-h"><span>Población ${series.length ? `${series[0].year}–${series.at(-1).year}` : ""}</span>${
         ch != null ? `<span class="${ch >= 0 ? "good" : "bad"}">${signed(ch)}</span>` : ""}</div>
       ${sparkline(series, { fmt: (v) => popShort(v), title: `Población de ${c.name} por año` })}
-      <p class="cv-note">Census population estimates (July 1, today's metro borders). They differ slightly from the ACS count above.</p>
+      <p class="cv-note">Población a 1 de enero (padrón municipal, Eurostat LAU).</p>
     </div>
     <div class="cv-stats">
       ${row("pop", "👥", "Ocupados", c.employed, null, int, null, c.population, empSub, usEmpShare != null ? usEmpShare * c.population : null)}
       ${row("unemployment", "😐", "Paro", c.unemployment, n.unemployment, (x) => pct(x), "low")}
-      ${row("l-income", "💵", "Renta mediana por hogar", c.median_income, n.median_income, dollars, "high")}
+      ${row("l-income", "💵", "Renta media por hogar", c.median_income, n.median_income, dollars, "high")}
       ${row("l-homeownership", "🔑", "Alquiler mediano / mes", c.median_rent, n.median_rent, dollars, null)}
       ${row("l-home", "🏠", "Valor mediano de la vivienda", c.home_value, n.home_value, dollars, null)}
       ${row(null, "⚖️", "Esfuerzo del alquiler (alquiler ÷ renta)", c.rent_burden, n.rent_burden, (x) => pct(x), "low")}

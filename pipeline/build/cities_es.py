@@ -3,7 +3,8 @@
 The US map's cities are metro areas; here a city is one municipality (Madrid, Móstoles and Getafe are three cities),
 since Spain has no metro-area statistics for every city. Each is drawn at its town (GeoNames seat), with its LAU
 population. Its economy (workers by sector, GDP, yields) is its province's × its share of the province's population
-(see economy_es.py). Also writes nation.json: Spain's population and economy, the yields and the sector names.
+(see economy_es.py); its unemployment rate is its province's (INE EPA), its household income its own municipality's
+(INE ADRH) and its growth its own population change (LAU). Also writes nation.json: Spain's population and economy, the yields and the sector names.
 """
 
 from __future__ import annotations
@@ -15,7 +16,8 @@ from ..core.store import load_interim, load_interim_payload, write_web
 from .cities import add_ranks, free_cell, nearest_land, ring_search
 from .economy_es import CURRENCY, INDUSTRIES, YIELDS_ES, add, economy, provinces
 
-REQUIRES = ["_world", "gisco_lau", "geonames_es", "eurostat_regional", REGION.boundaries]
+REQUIRES = ["_world", "gisco_lau", "geonames_es", "eurostat_regional", "ine_epa_paro", "ine_adrh", REGION.boundaries]
+GROWTH_CAP = 0.25  # |growth| above this is not believable for a municipality of this size: left null
 PRODUCES = ["cities.json", "nation.json"]
 REGIONS = ("spain",)
 
@@ -65,6 +67,18 @@ def build() -> None:
     prov_econ, emp_year, gdp_year = provinces(eurostat_payload["data"])
     lau_payload = load_interim_payload("gisco_lau")
     lau = lau_payload["data"]
+    paro_payload = load_interim_payload("ine_epa_paro")
+    paro = paro_payload["data"]["rates"]
+    adrh_payload = load_interim_payload("ine_adrh")
+    income = adrh_payload["data"]["municipalities"]
+    years = [lau["growth_from"], lau["year"]]
+    before_key = f"population_{lau['growth_from']}"
+
+    def growth(now, before):
+        if not now or not before:
+            return None
+        g = now / before - 1
+        return round(g, 4) if abs(g) <= GROWTH_CAP else None
     seats = load_interim("geonames_es")["seats"]
     bounds = load_interim(REGION.boundaries)
     proj = MapProjection(**world["projection"])
@@ -84,7 +98,7 @@ def build() -> None:
         x, y = proj(seat["lon"], seat["lat"])
         cell = grid.cell_at(x, y)
         if cell < 0:
-            off_map.append(m["name"])  # Canarias: not on this map yet
+            off_map.append(m["name"])
             continue
         name = official_name(m["name"])
         cities.append({
@@ -98,8 +112,8 @@ def build() -> None:
             "y": round(y, 1),
             "cell": cell,
             "population": m["population"],
-            "growth": None,
-            "growth_years": None,
+            "growth": growth(m["population"], m[before_key]),
+            "growth_years": years,
             "counties": [],
             "pop_series": None,
         })
@@ -109,7 +123,7 @@ def build() -> None:
     # and province come from the city's true position when it is on Spanish land, else from its banner cell.
     taken: set[int] = set()
     claimed: set[int] = set()
-    snapped, moved, shared, no_econ = [], [], [], []
+    snapped, moved, shared, no_econ, no_social = [], [], [], [], []
     for c in cities:
         true_cell = c["cell"]
         cell = true_cell
@@ -145,16 +159,21 @@ def build() -> None:
             no_econ.append(c["name"])
         c.update(economy(prov, share, gdp_year))
         c["economy_basis"] = {"province": c["counties"][0] if prov else None, "share": round(share, 4)}
+        c["unemployment"] = paro.get(c["id"][:2])  # the province's rate
+        c["median_income"] = income.get(c["id"], {}).get("per_household")  # the municipality's own mean
+        if c["unemployment"] is None or c["median_income"] is None:
+            no_social.append(c["name"])
     add_ranks(cities)
 
     print(f"    {len(cities)} cities ({sum(c['metro'] for c in cities)} with {MIN_POP:,}+ inhabitants, the rest capitals)")
     for label, items in (
-        ("off the map (Canarias)", off_map),
+        ("off the map", off_map),
         ("without a GeoNames seat", no_seat),
         ("snapped off water/foreign cells", snapped),
         ("moved to a free neighbouring cell", moved),
         ("still sharing a cell", shared),
         ("without a province economy", no_econ),
+        ("without unemployment or income", no_social),
     ):
         if items:
             print(f"    {len(items)} {label}: {', '.join(items[:8])}{' …' if len(items) > 8 else ''}")
@@ -162,12 +181,22 @@ def build() -> None:
     total = {"population": 0, "employed": None, "jobs": {}, "gdp": None}
     for prov in prov_econ.values():
         total = add(total, prov)
-    nation = {"population": sum(m["population"] for m in lau["municipalities"].values()),
-              **economy(total, 1.0, gdp_year), "growth": None, "growth_years": None}
-    print(f"    Spain: {nation['employed']:,} workers ({emp_year}), GDP {CURRENCY}{nation['gdp'] / 1e9:,.0f} bn ({gdp_year})")
+    munis = lau["municipalities"]
+    pop_now = sum(m["population"] for m in munis.values())
+    pop_before = sum(m[before_key] or 0 for m in munis.values())
+    # Spain's household income: the municipalities' means weighted by population (ADRH has no national figure).
+    weighted = [(income[c]["per_household"], m["population"]) for c, m in munis.items() if income.get(c, {}).get("per_household")]
+    nation = {"population": pop_now, **economy(total, 1.0, gdp_year),
+              "growth": growth(pop_now, pop_before), "growth_years": years}
+    nation["unemployment"] = paro.get("00")
+    nation["median_income"] = round(sum(v * w for v, w in weighted) / sum(w for _, w in weighted))
+    print(f"    Spain: {nation['employed']:,} workers ({emp_year}), GDP {CURRENCY}{nation['gdp'] / 1e9:,.0f} bn ({gdp_year}), "
+          f"unemployment {nation['unemployment']:.1%}, income {CURRENCY}{nation['median_income']:,}/household, "
+          f"growth {nation['growth']:+.1%} ({years[0]}-{years[1]})")
     write_web("cities.json", cities)
     write_web("nation.json", {
-        "vintage": f"{lau_payload['vintage']}; Eurostat employment {emp_year}",
+        "vintage": f"{lau_payload['vintage']}; Eurostat employment {emp_year}; {paro_payload['vintage']}; "
+                   f"{adrh_payload['vintage']}",
         "year": lau["year"],
         "gdp_vintage": f"Eurostat nama_10r_3gdp, {gdp_year}",
         "currency": CURRENCY,
