@@ -21,13 +21,14 @@ const FALLBACK = {
 };
 const SHORT = {
   campus: "Campus", commercial_hub: "Commerce", industrial_zone: "Industry", harbor: "Harbor", theater_square: "Theater",
-  entertainment_complex: "Leisure", aerodrome: "Aerodrome", government_plaza: "Gov. plaza", encampment: "Encampment",
+  entertainment_complex: "Leisure", aerodrome: "Aerodrome", government_plaza: "Gov. plaza", encampment: "Plaza militar",
   aqueduct: "Aqueduct",
 };
-const TIER = { garrison: "Garrison", fortress: "Fortress" };
+const TIER = { garrison: "Guarnición", fortress: "Fortaleza" };
 
 const catCache = new WeakMap();
 function catalog(ddata) {
+  if (!ddata) return new Map();
   let m = catCache.get(ddata);
   if (!m) catCache.set(ddata, (m = new Map((ddata?.catalog || []).map((c) => [c.id, c]))));
   return m;
@@ -70,8 +71,8 @@ export function cityDistricts(ddata, mil, id) {
   if (mc && !out.some((d) => d.id === "encampment")) {
     const c = cat.get("encampment") || {};
     out.push({
-      id: "encampment", name: c.name || "Encampment", color: c.color || "#8a4a3a", icon: iconFor("encampment", c), emoji: "⛺",
-      cat: c, lq: null, emp: null, short: TIER[mc.tier] || "Encampment", mapLq: null, military: mc, militaryOnly: true,
+      id: "encampment", name: c.name || "Plaza militar", color: c.color || "#8a4a3a", icon: iconFor("encampment", c), emoji: "⛺",
+      cat: c, lq: null, emp: null, short: TIER[mc.tier] || "Plaza militar", mapLq: null, military: mc, militaryOnly: true,
     });
   }
   for (const d of out) {
@@ -135,9 +136,11 @@ function districtCard(d, row, ddata, mil) {
     const inst = installationsById(mil);
     const names = (mc.installations || []).map((i) => inst.get(i)?.name).filter(Boolean);
     milHtml = `<div class="cv-dc-mil">
-      <p><b>${esc(d.tierLabel)}</b>${mc.naval ? " (naval)" : ""}: ${int(mc.armed_forces)} residents in the armed forces, ${pct(mc.share, mc.share < 0.01 ? 2 : 1)} of people 16 and over.</p>
+      <p><b>${esc(d.tierLabel)}</b>${mc.naval ? " (naval)" : ""}: ${mc.armed_forces != null
+        ? `${int(mc.armed_forces)} residents in the armed forces, ${pct(mc.share, mc.share < 0.01 ? 2 : 1)} of people 16 and over.`
+        : `${int(mc.installation_count)} instalaci${mc.installation_count === 1 ? "ón" : "ones"} militar${mc.installation_count === 1 ? "" : "es"} (${int(mc.points)} puntos).`}</p>
       ${names.length ? `<p class="cv-dc-inst">${names.slice(0, 5).map((n) => `<span>${esc(n)}</span>`).join("")}${
-        mc.installation_count > Math.min(5, names.length) ? `<small>+${mc.installation_count - Math.min(5, names.length)} more</small>` : ""}</p>` : ""}
+        mc.installation_count > Math.min(5, names.length) ? `<small>y ${mc.installation_count - Math.min(5, names.length)} más</small>` : ""}</p>` : ""}
     </div>`;
   }
   const caveat = c.caveat ? `<p class="cv-dc-cav">${esc(c.caveat)}</p>` : "";
@@ -174,7 +177,13 @@ function topTable(row, ddata) {
 /** The Districts section body. ddata: districts.json (undefined while loading, null when missing). */
 export function districtsHtml(m, ddata, mil) {
   if (ddata === undefined) return `<p class="muted cv-note">Loading districts…</p>`;
-  if (!ddata) return `<p class="muted cv-note">Los distritos aún no están disponibles para España.</p>`;
+  if (!ddata) {
+    // No industry districts for Spain yet; a garrison city still gets its military card (military.json).
+    const only = mil?.cities?.[m.city.id] ? cityDistricts(null, mil, m.city.id) : [];
+    return `${only.length ? `<div class="cv-dcs">${only.map((d) => districtCard(d, null, null, mil)).join("")}</div>
+      <details class="cv-more cv-rule"><summary>Cómo se elige una plaza militar</summary><p>${esc(mil.rule || "")}</p></details>` : ""}
+      <p class="muted cv-note">Los distritos de industria aún no están disponibles para España.</p>`;
+  }
   const id = m.city.id;
   const row = ddata.cities?.[id] || null;
   const list = cityDistricts(ddata, mil, id);

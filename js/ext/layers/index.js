@@ -14,7 +14,7 @@ const TOGGLES = [
   { id: "roads", label: "Carreteras", icon: "t-road", def: true, title: "Autovías, autopistas y carreteras principales (Natural Earth, como dibujo)", layers: ["roads"] },
   { id: "rail", label: "Ferrocarril", icon: "t-rail", def: true, title: "Líneas de tren principales y secundarias (Natural Earth, como dibujo)", layers: ["rail"] },
   { id: "hubs", label: "Puertos y aeropuertos", icon: "d-harbor", def: true, title: "Puertos por toneladas y aeropuertos por pasajeros (Eurostat)", layers: ["hubs"] },
-  { id: "military", label: "Militar", icon: "m-army", def: true, title: "Instalaciones militares (aún sin datos de España)", layers: ["forts", "restricted", "plates"] },
+  { id: "military", label: "Militar", icon: "m-army", def: true, title: "Bases, acuartelamientos y campos de maniobras (OpenStreetMap)", layers: ["forts", "restricted", "plates"] },
   { id: "wonders", label: "Maravillas", icon: "w-landmark", def: true, title: "Parques Nacionales y Patrimonio de la Humanidad (Wikidata)", layers: ["wonders", "protected", "plates"] },
   { id: "trade", label: "Rutas comerciales", icon: "t-trade", def: false, title: "Flujos de mercancías (aún sin datos de España)", layers: ["trade"] },
 ];

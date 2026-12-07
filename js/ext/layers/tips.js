@@ -50,23 +50,24 @@ export const tips = {
   },
   fort(f, m) {
     const comp = m.data.military?.components?.find((c) => c.id === f.component);
-    const name = comp?.name || FORT_KINDS[fortKind(f.component)]?.name || "Defense site";
-    const tier = { major: "Major installation", base: "Base", site: "Site" }[f.tier] || "";
-    const status = { act: "", semi: " · semi-active", care: " · caretaker status" }[f.status] ?? "";
+    const name = comp?.name || FORT_KINDS[fortKind(f.component)]?.name || "Defensa";
+    const tier = { major: "Instalación principal", base: "Base", site: "Emplazamiento" }[f.tier] || "";
     const lines = [
       `<b>${esc(f.name)}</b> ${muted(esc(f.state || ""))}`,
-      `${esc(name)}${f.joint ? " · joint base" : ""} · ${esc(tier)}${esc(status)}`,
+      `${esc(name)} · ${esc(tier)}`,
     ];
-    if (f.area_km2 != null) lines.push(`Boundary ${int(f.area_km2)} km²`);
-    lines.push(muted("DoD MIRTA. Sized by boundary area: no per-base headcount is published."));
+    if (f.joint) lines.push("Uso conjunto con Estados Unidos (Convenio de 1988)");
+    if (f.parts?.length) lines.push(`Incluye ${f.parts.length === 1 ? esc(f.parts[0]) : `${f.parts.length} zonas con nombre propio`}`);
+    if (f.area_km2 != null) lines.push(`Superficie: ${f.area_km2 >= 10 ? int(f.area_km2) : f.area_km2.toFixed(1).replace(".", ",")} km²`);
+    lines.push(muted("OpenStreetMap. Su tamaño en el mapa sigue a su superficie: no se publican efectivos por base."));
     return lines.join("<br>");
   },
   range(r, m) {
     const comp = m.data.military?.components?.find((c) => c.id === r.component);
     return [
       `<b>${esc(r.name)}</b> ${muted(esc(r.state || ""))}`,
-      `Restricted ground · ${esc(comp?.name || "")} · ${int(r.area_km2)} km²`,
-      muted("One of the 30 largest DoD boundaries (MIRTA), drawn on the hexes it covers."),
+      `Campo de maniobras y tiro · ${esc(comp?.name || "")} · ${int(r.area_km2)} km²`,
+      muted("Uno de los grandes campos de 40 km² o más (OpenStreetMap), marcado en los hexágonos que cubre."),
     ].join("<br>");
   },
   wonder(x, m) {
