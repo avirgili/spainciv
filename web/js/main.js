@@ -51,6 +51,25 @@ const DOUBLE_MS = 260;
 const SELECT_ANIM_MS = 33; // ~30 fps while a state's border highlight animates
 const isMobile = () => matchMedia("(max-width: 700px)").matches;
 
+// Is the browser drawing without the graphics card? (hardware acceleration off, or a GPU driver it refuses). Then every
+// map pixel is painted by the processor and the cost of a render grows with the screen's pixels: a big desktop monitor
+// at 150-200% scaling stutters where a phone, drawn by its GPU, glides. The map then renders at one device pixel per
+// css pixel. WebGL's renderer name tells: SwiftShader, WARP ("Microsoft Basic Render Driver"), llvmpipe...
+function detectSoftwareRendering() {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl");
+    if (!gl) return { software: true, renderer: "sin WebGL" };
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    const renderer = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || "");
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return { software: /swiftshader|basic render|llvmpipe|softpipe|software/i.test(renderer), renderer };
+  } catch {
+    return { software: false, renderer: "" };
+  }
+}
+const GPU = detectSoftwareRendering();
+const MAX_DPR = GPU.software ? 1 : 4;
+
 async function main() {
   const [world, cities, nation, lenses, sources, resources, statesData] = await Promise.all([
     loadJSON("world"), loadJSON("cities"), loadJSON("nation"),
@@ -94,7 +113,7 @@ async function main() {
   let animTimer = 0;
   let lastCamSig = "";
   let lastUrlCamSig = "";
-  const perf = { static: [], frame: [], warm: [] }; // ms per static render / frame / idle warm-up strip
+  const perf = { static: [], lite: [], frame: [], warm: [] }; // ms per static render / frame / idle warm-up strip
 
   const minimap = new Minimap(document.getElementById("minimap"), w, cam, (x, y) => {
     userMoved = true;
@@ -108,8 +127,18 @@ async function main() {
   // --- static layer cache ----------------------------------------------------------------------------------------
   // Tiles, glyphs, rivers, borders, labels and resources are rendered into an offscreen canvas covering the view
   // plus a margin. Panning blits it; zooming blits it scaled and re-renders once the camera settles.
-  const cache = { cv: document.createElement("canvas"), key: null, vp: null, hits: { resources: [] } };
-  const cctx = cache.cv.getContext("2d");
+  //
+  // While the map moves (a drag, the wheel, the keys, a pinch), a render that cannot wait is a "lite" one: no terrain
+  // art (the trees, peaks and fields stamped on every hex, nearly all of a render's cost on a large desktop screen).
+  // The last full render is kept as `back` and blitted over it, so only the edges just uncovered lack the art; once
+  // the map has rested for QUIET_MS the view is rendered in full again.
+  const newCache = () => { const cv = document.createElement("canvas"); return { cv, ctx: cv.getContext("2d"), key: null, vp: null }; };
+  let cache = { ...newCache(), hits: { resources: [] }, ahead: false, lite: false };
+  let back = null; // {cv, ctx, key, vp}: the last full render, while `cache` is lite
+  let spare = newCache(); // a canvas to render the next lite cache into without losing `back`
+  const QUIET_MS = 220;
+  let lastInput = 0, fullTimer = 0;
+  const interacting = () => cam.moving || gestureZoom || !!(drag && drag.moved > 4) || performance.now() - lastInput < QUIET_MS;
   // Each registered layer's id, visibility and own sig() are part of the key, so toggling or restyling a layer
   // re-renders the cache (and nothing else does).
   const layersSig = () => staticLayers.map((l) => {
@@ -129,7 +158,7 @@ async function main() {
   // lead: [-1|0|1, -1|0|1], the direction a pan ran off the cache; the new cache reaches further that way (and less
   // the other way, same size), so a steady pan re-renders less often.
   // at: {x, y, scale} renders the view the camera is heading to instead of the current one (see draw()).
-  function renderStatic(lead = null, at = null) {
+  function renderStatic(lead = null, at = null, lite = false) {
     const t0 = performance.now();
     const s = at ? at.scale : cam.scale;
     const v = at
@@ -137,25 +166,38 @@ async function main() {
       : cam.view();
     const m = CACHE_MARGIN / s;
     const ox = lead ? lead[0] * PAN_LEAD * m : 0, oy = lead ? lead[1] * PAN_LEAD * m : 0;
+    // A lite render also uses half the pixels on each side: the browser's cost is mostly turning the drawing into
+    // pixels, and the cache is several times a phone screen on a large desktop monitor.
+    const rdpr = lite ? Math.max(0.5, dpr * 0.5) : dpr;
     const vp = {
-      x0: v.x0 - m + ox, y0: v.y0 - m + oy, x1: v.x1 + m + ox, y1: v.y1 + m + oy, s, dpr,
+      x0: v.x0 - m + ox, y0: v.y0 - m + oy, x1: v.x1 + m + ox, y1: v.y1 + m + oy, s, dpr: rdpr,
       cssW: cam.w + 2 * CACHE_MARGIN, cssH: cam.h + 2 * CACHE_MARGIN,
     };
-    const W = Math.ceil(vp.cssW * dpr), H = Math.ceil(vp.cssH * dpr);
+    if (lite && !cache.lite && cache.vp) {
+      // keep the full render on screen (as `back`) and draw the lite one on the spare canvas
+      back = { cv: cache.cv, ctx: cache.ctx, key: cache.key, vp: cache.vp };
+      cache.cv = spare.cv;
+      cache.ctx = spare.ctx;
+      spare = back;
+    } else if (!lite) {
+      back = null;
+    }
+    const W = Math.ceil(vp.cssW * rdpr), H = Math.ceil(vp.cssH * rdpr);
     if (cache.cv.width !== W || cache.cv.height !== H) {
       cache.cv.width = W;
       cache.cv.height = H;
     }
     const hitsOut = {};
-    drawStatic(cctx, vp, w, {
+    drawStatic(cache.ctx, vp, w, {
       lens: state.lens, showResources: state.showResources, resourceFilter: state.resourceFilter, selectedCity: state.selectedCity, hits: hitsOut,
-      layers: staticLayers, app,
+      layers: staticLayers, app, lite,
     });
     cache.hits = { resources: hitsOut.resources || [] };
     cache.vp = vp;
     cache.key = cacheKey();
     cache.ahead = !!at;
-    record(perf.static, performance.now() - t0);
+    cache.lite = lite;
+    record(lite ? perf.lite : perf.static, performance.now() - t0);
   }
 
   // --- sprite warm-up ----------------------------------------------------------------------------------------
@@ -226,6 +268,7 @@ async function main() {
     // Re-render when the cache misses the view, when the zoom has settled, or when a zoom-in gets too blurry.
     // A pinch counts as moving: the scale changes every pointer event, and re-rendering each one would stall.
     const settling = moving || gestureZoom;
+    const busy = interacting();
     // A cache rendered ahead for a zoom-out is coarser than the screen until the zoom lands; that is expected.
     const tooBlurry = ratio > 2 && !(cache.ahead && cam.zoomTarget);
     if (!covers || (!settling && Math.abs(ratio - 1) > 1e-3) || tooBlurry) {
@@ -235,9 +278,16 @@ async function main() {
       // Zooming out with the wheel or keys: render the view where the zoom will land, once. Rendering the current
       // view instead runs off the cache again a few frames later, so every notch cost several full renders.
       const rest = !gestureZoom && !cam.flight ? cam.zoomRest() : null;
-      if (rest && rest.scale < cam.scale) renderStatic(null, rest);
-      else renderStatic(pan);
-      if (!settling) scheduleWarm();
+      if (rest && rest.scale < cam.scale) renderStatic(null, rest, busy);
+      else renderStatic(pan, null, busy);
+      if (!busy) scheduleWarm();
+    } else if (cache.lite && !busy) {
+      renderStatic(); // the map has rested: paint the terrain art back in
+      scheduleWarm();
+    }
+    if (cache.lite && !fullTimer) {
+      // come back once the map has been still for QUIET_MS, even if nothing else asks for a frame
+      fullTimer = setTimeout(() => { fullTimer = 0; requestDraw(); }, QUIET_MS + 30);
     }
 
     const vp = cache.vp;
@@ -249,6 +299,13 @@ async function main() {
     ctx.imageSmoothingEnabled = true;
     const [dx, dy] = cam.toScreen(vp.x0, vp.y0);
     ctx.drawImage(cache.cv, dx, dy, vp.cssW * k, vp.cssH * k);
+    // the last full render over the lite one, unless the view changed underneath (a lens, a toggle) or a zoom-in
+    // has stretched it too far
+    if (cache.lite && back && back.key === cache.key && cam.scale / back.vp.s <= 2) {
+      const kb = cam.scale / back.vp.s;
+      const [bx, by] = cam.toScreen(back.vp.x0, back.vp.y0);
+      ctx.drawImage(back.cv, bx, by, back.vp.cssW * kb, back.vp.cssH * kb);
+    }
 
     const s = cam.scale;
     ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (cam.w / 2 - cam.x * s), dpr * (cam.h / 2 - cam.y * s));
@@ -363,7 +420,7 @@ async function main() {
   }
 
   function resize() {
-    dpr = window.devicePixelRatio || 1;
+    dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
     const cw = Math.max(1, innerWidth), ch = Math.max(1, innerHeight);
     canvas.width = Math.round(cw * dpr);
     canvas.height = Math.round(ch * dpr);
@@ -376,6 +433,7 @@ async function main() {
   }
 
   function moved() {
+    lastInput = performance.now();
     userMoved = true;
     dockFramed = false;
     hideTooltip();
@@ -1252,7 +1310,8 @@ async function main() {
     search, share, help, lensDock: dock, reports, pedia, minimap, shareInfo, url, perf,
     stats() {
       const avg = (a) => (a.length ? a.reduce((p, q) => p + q, 0) / a.length : 0);
-      return { staticAvg: avg(perf.static), staticLast: perf.static.at(-1), frameAvg: avg(perf.frame), frameLast: perf.frame.at(-1) };
+      return { staticAvg: avg(perf.static), staticLast: perf.static.at(-1), liteAvg: avg(perf.lite), liteLast: perf.lite.at(-1),
+        frameAvg: avg(perf.frame), frameLast: perf.frame.at(-1), gpu: GPU, dpr };
     },
   });
   Object.defineProperties(app, {
@@ -1260,6 +1319,34 @@ async function main() {
     modeParams: { get: () => modes.modeParams, enumerable: true },
   });
   window.__app = app;
+
+  // ?perf in the address: a small meter, bottom left, with what the map costs on this computer.
+  if (new URLSearchParams(location.search).has("perf")) {
+    const hud = document.createElement("div");
+    hud.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:9999;padding:6px 9px;border-radius:6px;" +
+      "background:rgba(10,16,24,.88);color:#e8dcc0;font:12px/1.45 ui-monospace,monospace;pointer-events:none;white-space:pre";
+    document.body.append(hud);
+    let frames = 0, worst = 0, last = performance.now();
+    const tick = (now) => {
+      frames++;
+      worst = Math.max(worst, now - last);
+      last = now;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    const ms = (a) => (a.length ? `${Math.round(a.reduce((p, q) => p + q, 0) / a.length)} ms` : "–");
+    setInterval(() => {
+      hud.textContent = [
+        `Tarjeta gráfica: ${GPU.software ? "NO (dibuja el procesador)" : "sí"}`,
+        `  ${GPU.renderer.slice(0, 60)}`,
+        `Pantalla: ${cam.w}×${cam.h} · escala ${window.devicePixelRatio || 1} (mapa ×${dpr})`,
+        `Fotogramas: ${frames * 2}/s · peor ${Math.round(worst)} ms`,
+        `Repintado completo: ${ms(perf.static)} · ligero: ${ms(perf.lite)}`,
+      ].join("\n");
+      frames = 0;
+      worst = 0;
+    }, 500);
+  }
 
   // --- go --------------------------------------------------------------------------------------------------------
   renderTopbar(nation);
