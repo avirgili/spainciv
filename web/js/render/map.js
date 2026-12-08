@@ -643,17 +643,21 @@ const reducedMotion = (() => {
   }
 })();
 
-// The selected state's border pulses for a short while after it is selected, then rests on a still frame, so an
-// idle map draws nothing. The pulse period is 2π·420 ms; the animation stops 1.5 periods in, where the pulse is
-// back at 0.6 (the still / reduced-motion value), so the hand-off is seamless.
-const SELECT_ANIM_MS = Math.round(420 * (3 * Math.PI - Math.asin(0.2))); // ≈ 3.87 s
-let selAnim = { key: null, t0: 0 };
+// The selected state's border pulses and marches while the map is in use. After SELECT_IDLE_MS with no input
+// (wakeAnimation) it rests on the frame it reached, so an idle map draws nothing; the next input resumes it.
+const SELECT_IDLE_MS = 30000;
+let selAnim = { key: null, t0: 0, wake: 0 };
+
+/** Main calls this on every pan, zoom or pointer move: the selection animation keeps going while the map is used. */
+export function wakeAnimation(now = performance.now()) {
+  selAnim.wake = now;
+}
 
 /** True while the overlay animates (the selected state's border); main's draw loop keeps requesting frames. */
 export function isAnimating(state) {
   if (state?.selectedState == null || reducedMotion.matches) return false;
   // A selection the overlay has not drawn yet starts its animation on the next frame.
-  return selAnim.key !== state.selectedState || performance.now() - selAnim.t0 < SELECT_ANIM_MS;
+  return selAnim.key !== state.selectedState || performance.now() - selAnim.wake < SELECT_IDLE_MS;
 }
 
 // Selected state (dim the rest, glowing marching border), hover outline and the selected city's ring.
@@ -663,8 +667,9 @@ export function drawOverlay(ctx, cam, w, state, now = performance.now()) {
   const s = cam.scale;
   const si = state.selectedState != null ? stateIndex(w, state.selectedState) : -1;
   // now === 0 (share images) draws the still frame and leaves the live animation's clock alone.
-  if (now && selAnim.key !== state.selectedState) selAnim = { key: state.selectedState, t0: now };
-  const t = now && !reducedMotion.matches && si >= 0 ? Math.min(SELECT_ANIM_MS, Math.max(0, now - selAnim.t0)) : -1;
+  if (now && selAnim.key !== state.selectedState) selAnim = { key: state.selectedState, t0: now, wake: now };
+  const t = now && !reducedMotion.matches && si >= 0
+    ? Math.max(0, Math.min(now, selAnim.wake + SELECT_IDLE_MS) - selAnim.t0) : -1;
   if (si >= 0) drawSelectedState(ctx, cam, w, si, t);
   if (state.selectedCity && state.selectedCity.cell != null) {
     const i = state.selectedCity.cell;
@@ -686,7 +691,7 @@ export function drawOverlay(ctx, cam, w, state, now = performance.now()) {
 }
 
 let dimPath = null, dimFor = -1, dimWorld = null;
-// t: ms into the selection animation (it rests at SELECT_ANIM_MS), or -1 for the still frame.
+// t: ms into the selection animation, or -1 for the still frame.
 function drawSelectedState(ctx, cam, w, si, t) {
   const s = cam.scale;
   const o = stateOutline(w, si);
