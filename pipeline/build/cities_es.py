@@ -1,10 +1,10 @@
 """Spain's cities: municipalities of 50,000+ inhabitants and every provincial and regional capital.
 
 The US map's cities are metro areas; here a city is one municipality (Madrid, Móstoles and Getafe are three cities),
-since Spain has no metro-area statistics for every city. Each is drawn at its town (GeoNames seat), with its LAU
-population. Its economy (workers by sector, GDP, yields) is its province's × its share of the province's population
+since Spain has no metro-area statistics for every city. Each is drawn at its town (GeoNames seat), with its official
+population (INE padrón). Its economy (workers by sector, GDP, yields) is its province's × its share of the province's population
 (see economy_es.py); its unemployment rate is its province's (INE EPA), its household income its own municipality's
-(INE ADRH) and its growth its own population change (LAU). Housing (MIVAU): the municipality's median monthly rent
+(INE ADRH) and its growth its own population change (padrón). Housing (MIVAU): the municipality's median monthly rent
 (SERPAVI), the rent burden (rent × 12 ÷ household income) and the value of a typical 90 m² home at its province's
 appraised price per m² (there is no municipal figure). Also writes nation.json: Spain's population and economy, the yields and the sector names.
 """
@@ -17,8 +17,9 @@ from ..core.region import REGION
 from ..core.store import load_interim, load_interim_payload, write_web
 from .cities import add_ranks, free_cell, nearest_land, ring_search
 from .economy_es import CURRENCY, INDUSTRIES, YIELDS_ES, add, economy, provinces
+from .padron_es import SOURCES as PADRON_SOURCES, municipalities
 
-REQUIRES = ["_world", "gisco_lau", "geonames_es", "eurostat_regional", "ine_epa_paro", "ine_adrh", "mivau_vivienda",
+REQUIRES = ["_world", *PADRON_SOURCES, "geonames_es", "eurostat_regional", "ine_epa_paro", "ine_adrh", "mivau_vivienda",
             REGION.boundaries]
 GROWTH_CAP = 0.25  # |growth| above this is not believable for a municipality of this size: left null
 PRODUCES = ["cities.json", "nation.json"]
@@ -69,8 +70,7 @@ def build() -> None:
     world = load_interim("_world")
     eurostat_payload = load_interim_payload("eurostat_regional")
     prov_econ, emp_year, gdp_year = provinces(eurostat_payload["data"])
-    lau_payload = load_interim_payload("gisco_lau")
-    lau = lau_payload["data"]
+    lau = municipalities()  # official population (INE padrón) with LAU names and areas
     paro_payload = load_interim_payload("ine_epa_paro")
     paro = paro_payload["data"]["rates"]
     adrh_payload = load_interim_payload("ine_adrh")
@@ -216,7 +216,7 @@ def build() -> None:
           f"growth {nation['growth']:+.1%} ({years[0]}-{years[1]})")
     write_web("cities.json", cities)
     write_web("nation.json", {
-        "vintage": f"{lau_payload['vintage']}; empleo de Eurostat ({emp_year}); paro: {paro_payload['vintage']}; "
+        "vintage": f"{lau['vintage']}; empleo de Eurostat ({emp_year}); paro: {paro_payload['vintage']}; "
                    f"{adrh_payload['vintage']}; {housing_payload['vintage']}",
         "housing_note": f"Alquiler: mediana mensual de las viviendas alquiladas del municipio (SERPAVI "
                         f"{housing['rent_year']}). Valor de la vivienda: una vivienda tipo de {TYPICAL_HOME_M2} m² al "

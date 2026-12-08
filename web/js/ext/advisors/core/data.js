@@ -71,8 +71,8 @@ export function buildData(app) {
   // --- fields ---------------------------------------------------------------------------------------------------
   const F = (key, label, format, o = {}) => ({ key, label, format, unit: o.unit || null, higher_is: o.higher_is || "neutral", source: o.source || "", description: o.description || "", lens: o.lens || null, group: o.group || "Economía", derived: !!o.derived });
   const econFields = (src) => [
-    F("population", "Población", "int", { unit: "habitantes", source: src, group: "Población", description: "Habitantes a 1 de enero (padrón municipal, Eurostat LAU).", lens: "density" }),
-    F("growth", "Crecimiento", "signed", { unit: "cambio de población", higher_is: "neutral", source: "gisco_lau", group: "Población", description: `Cambio de población ${(nat.growth_years || []).join("–")} (padrón municipal).` }),
+    F("population", "Población", "int", { unit: "habitantes", source: src, group: "Población", description: "Habitantes a 1 de enero (padrón municipal: cifras oficiales del INE).", lens: "density" }),
+    F("growth", "Crecimiento", "signed", { unit: "cambio de población", higher_is: "neutral", source: "ine_padron", group: "Población", description: `Cambio de población ${(nat.growth_years || []).join("–")} (padrón municipal).` }),
     F("gdp", "PIB", "money", { unit: "€ al año", source: "eurostat_regional", description: `${nation.gdp_vintage || ""}: PIB en euros corrientes; el de cada ciudad, el de su provincia repartido por población.` }),
     F("gdp_pc", "PIB por persona", "usd", { unit: "€ por habitante", higher_is: "good", source: "eurostat_regional", description: "PIB ÷ habitantes." }),
     F("median_income", "Renta", "usd", { unit: "renta media por hogar", higher_is: "good", source: "ine_adrh", group: "Prosperidad", description: "Renta neta media por hogar del municipio (INE, Atlas de Distribución de Renta).", lens: "income" }),

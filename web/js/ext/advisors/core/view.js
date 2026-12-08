@@ -149,7 +149,7 @@ export const frameBtn = () => `<button type="button" class="adv-mini adv-framebt
 
 // The Spanish map's sources for the US source ids the dashboards cite.
 const SOURCE_ALIAS = {
-  acs_1yr: "gisco_lau", acs_5yr: "ine_adrh", pep_population: "gisco_lau", census_gazetteer: "gisco_lau",
+  acs_1yr: "ine_padron", acs_5yr: "ine_adrh", pep_population: "ine_padron", census_gazetteer: "gisco_lau",
   census_boundaries: "gisco_nuts", bea_gdp: "eurostat_regional", bls_qcew: "eurostat_regional", nlcd: "corine",
   usace_ports: "eurostat_ports", faa_airports: "eurostat_airports",
 };

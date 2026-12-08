@@ -2,7 +2,7 @@
 
 Communities: the same economic profile as a city, but summed over their provinces instead of shared out by
 population: Eurostat's provincial employment and GDP (economy_es), the municipal register's population and its change
-(Eurostat LAU, summed over the municipalities, as for the nation and the cities), income per household (INE ADRH: the municipal means weighted by population), rent (MIVAU SERPAVI: the
+(INE padrón, summed over the municipalities, as for the nation and the cities), income per household (INE ADRH: the municipal means weighted by population), rent (MIVAU SERPAVI: the
 municipal medians weighted by the dwellings let), the value of a 90 m² home at the provinces' appraised price per m²
 (weighted by population), and unemployment (INE EPA: the provinces' rates weighted by population, an approximation
 of the community's own rate). Plus ranks, a label anchor, land-cover shares and the mapped power plants, as in the US
@@ -25,9 +25,10 @@ from ..core.paths import WEB_DATA
 from ..core.spain import PROVINCE_NUTS3
 from ..core.store import load_interim, load_interim_payload, write_web
 from .economy_es import SECTORS, YIELDS_ES, add, provinces
+from .padron_es import SOURCES as PADRON_SOURCES, municipalities
 from .states import PCT_KEYS, energy_by_state, label_anchor, land_shares
 
-REQUIRES = ["_world", "gisco_nuts", "gisco_lau", "geonames_es", "eurostat_regional", "ine_epa_paro", "ine_adrh",
+REQUIRES = ["_world", "gisco_nuts", *PADRON_SOURCES, "geonames_es", "eurostat_regional", "ine_epa_paro", "ine_adrh",
             "mivau_vivienda", "ine_censo", "resources.json", "cities.json"]
 PRODUCES = ["states.json", "counties.json"]
 REGIONS = ("spain",)
@@ -99,7 +100,7 @@ def municipality_units(lau: dict, seats: dict, world: dict) -> dict[str, str]:
 def build() -> None:
     world = load_interim("_world")
     nuts = load_interim("gisco_nuts")
-    lau_doc = load_interim("gisco_lau")
+    lau_doc = municipalities()  # official population (INE padrón) with LAU names and areas
     lau = lau_doc["municipalities"]
     seats = load_interim("geonames_es")["seats"]
     eurostat = load_interim_payload("eurostat_regional")["data"]
@@ -120,7 +121,7 @@ def build() -> None:
     abbr_of = {f: meta_state[f]["abbr"] for f in state_codes}
     unit_of = municipality_units(lau, seats, world)
 
-    # Population and growth from the municipal register (padrón, Eurostat LAU), like the nation and the cities, so
+    # Population and growth from the municipal register (padrón: INE, cifras oficiales), like the nation and the cities, so
     # communities and provinces add up to the national figure and share its growth window.
     latest, growth_from = str(lau_doc["year"]), str(lau_doc["growth_from"])
 
@@ -138,7 +139,7 @@ def build() -> None:
             continue
         area[g] = area.get(g, 0.0) + (m.get("area_km2") or 0)
         pop[g] = pop.get(g, 0) + (m.get("population") or 0)
-        pop_before[g] = pop_before.get(g, 0) + (m.get("population_2021") or 0)
+        pop_before[g] = pop_before.get(g, 0) + (m.get(f"population_{growth_from}") or 0)
         i = income.get(code) or {}
         inc_hh.add(g, i.get("per_household"), m["population"])
         inc_pp.add(g, i.get("per_person"), m["population"])
@@ -277,15 +278,15 @@ def county_fields(latest, growth_from, emp_year, gdp_year, adrh_year, paro_perio
         f("name", "Provincia", "text", source="gisco_nuts",
           description="Provincia, o isla en Baleares y Canarias (las unidades NUTS 3 de Eurostat)."),
         f("state", "Comunidad", "text", source="gisco_nuts", description="Comunidad autónoma (abreviatura)."),
-        f("population", "Población", "int", "habitantes", source="gisco_lau",
-          description=f"Habitantes según el padrón a 1 de enero de {latest}: la suma de sus municipios (Eurostat LAU)."),
+        f("population", "Población", "int", "habitantes", source="ine_padron",
+          description=f"Habitantes según el padrón a 1 de enero de {latest}: la suma de sus municipios (INE, cifras oficiales)."),
         f("land_km2", "Superficie", "km2", "km²", source="gisco_lau",
           description="Suma de la superficie de sus municipios (Eurostat LAU)."),
         f("density", "Densidad", "float", "habitantes / km²", source="gisco_lau",
           description="Población ÷ superficie."),
-        f("growth", "Crecimiento", "signed", "cambio de población", source="gisco_lau",
+        f("growth", "Crecimiento", "signed", "cambio de población", source="ine_padron",
           description=f"Cambio de la población del padrón entre el 1 de enero de {growth_from} y el de {latest} "
-                      "(Eurostat LAU)."),
+                      "(INE, cifras oficiales del padrón)."),
         f("gdp", "PIB", "money", "€ al año", source="eurostat_regional",
           description=f"Producto interior bruto de {gdp_year} en euros corrientes (Eurostat nama_10r_3gdp)."),
         f("gdp_pc", "PIB por persona", "usd", "€ por habitante", "good", "eurostat_regional",

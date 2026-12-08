@@ -12,9 +12,10 @@ import math
 from ..core.spain import PROVINCE_NUTS3
 from ..core.store import load_interim, load_interim_payload, write_web
 from .economy_es import provinces
+from .padron_es import SOURCES as PADRON_SOURCES, municipalities
 from .lenses import percentile_domain
 
-REQUIRES = ["_world", "eurostat_regional", "ine_epa_paro", "ine_adrh", "gisco_lau", "mivau_vivienda"]
+REQUIRES = ["_world", "eurostat_regional", "ine_epa_paro", "ine_adrh", *PADRON_SOURCES, "mivau_vivienda"]
 PRODUCES = ["lenses.json"]
 REGIONS = ("spain",)
 
@@ -42,7 +43,7 @@ def build() -> None:
     eurostat = load_interim_payload("eurostat_regional")["data"]
     paro_payload = load_interim_payload("ine_epa_paro")
     adrh_payload = load_interim_payload("ine_adrh")
-    lau = load_interim("gisco_lau")["municipalities"]
+    lau = municipalities()["municipalities"]
     prov_econ, emp_year, gdp_year = provinces(eurostat)
     owner, county, counties = world["owner"], world["county"], world["counties"]
     hex_area = HEX_AREA_FACTOR * world["grid"]["radius"] ** 2

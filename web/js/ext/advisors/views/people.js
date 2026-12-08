@@ -17,7 +17,7 @@ export function mount(ctx) {
 
   el.insertAdjacentHTML("beforeend", tiles([
     { label: "Habitantes", value: count3(n.population), sub: "padrón municipal" },
-    { label: `Crecimiento ${yrs.join("–")}`, value: signedPct(n.growth, 2), sub: "padrón (Eurostat LAU)" },
+    { label: `Crecimiento ${yrs.join("–")}`, value: signedPct(n.growth, 2), sub: "padrón (INE)" },
     { label: "Ciudades", value: int(metros.rows.length), sub: counties ? `${int(counties.rows.length)} provincias` : "" },
   ]));
 
@@ -38,7 +38,7 @@ export function mount(ctx) {
   });
 
   // --- growth ---------------------------------------------------------------------------------------------------
-  const gBody = section(el, { title: "Quién crece y quién pierde población", note: `Cambio de población ${yrs.join("–")} según el padrón municipal (Eurostat LAU). Ciudades de ${count3(METRO_MIN)}+ habitantes.` });
+  const gBody = section(el, { title: "Quién crece y quién pierde población", note: `Cambio de población ${yrs.join("–")} según el padrón municipal (cifras oficiales del INE). Ciudades de ${count3(METRO_MIN)}+ habitantes.` });
   const gHost = document.createElement("div");
   segmented(gBody, { label: "Ámbito", value: gLevel, options: [{ value: "metros", label: "Ciudades" }, { value: "states", label: "Comunidades" }], onChange: (v) => { gLevel = v; drawGrowth(); if (picker.value === "growth") picker.refresh(); } });
   gBody.appendChild(gHost);
@@ -153,7 +153,7 @@ export function mount(ctx) {
 
   el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["acs_1yr", "eurostat_regional", "ine_censo"], [
     "El mapa de crecimiento colorea cada ciudad por su propio cambio; los hexágonos grises quedan fuera de ellas. Cambia el gráfico a Comunidades para colorear cada hexágono por su comunidad.",
-    `El crecimiento compara el padrón de dos años (Eurostat LAU); los totales de población son ${esc(data.vintage)}.`,
+    `El crecimiento compara el padrón de dos años (cifras oficiales del INE); los totales de población son ${esc(data.vintage)}.`,
     `Los datos por provincia son: ${esc(data.countyVintage)}. Baleares y Canarias van por islas, como en Eurostat.`,
     "Los nacidos en el extranjero salen del censo anual del INE, sumando los municipios de cada provincia o isla.",
     ...(data.countiesOffMap ? [`${int(data.countiesOffMap)} de las provincias más pequeñas no llegan a un hexágono, así que al seleccionarlas no se marca nada en el mapa.`] : []),
