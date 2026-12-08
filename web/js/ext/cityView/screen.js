@@ -159,14 +159,14 @@ export function countiesTable(m, data) {
   const maxPop = rows[0][col.population] || 1;
   const show = rows.slice(0, 8);
   const vint = data.vintage ? ` (${esc(data.vintage)})` : "";
-  return `<div class="cv-ctable" role="table" aria-label="Member counties">
-    <div class="cv-cr cv-cr-h" role="row"><span role="columnheader">County</span><span role="columnheader">People</span><span role="columnheader">/km²</span><span role="columnheader">Income</span></div>
+  return `<div class="cv-ctable" role="table" aria-label="Territorios">
+    <div class="cv-cr cv-cr-h" role="row"><span role="columnheader">Territorio</span><span role="columnheader">Habitantes</span><span role="columnheader">/km²</span><span role="columnheader">Renta</span></div>
     ${show.map((r) => `<div class="cv-cr" role="row">
       <span role="cell" class="cv-cn">${esc(r[col.name])} <small>${esc(r[col.state])}</small>${bar(r[col.population] / maxPop, "var(--sc, #c9a45c)")}</span>
       <span role="cell">${compact(r[col.population])}</span><span role="cell">${r[col.density] != null ? int(r[col.density]) : "–"}</span>
       <span role="cell">${money(r[col.income])}</span></div>`).join("")}
-    ${rows.length > show.length ? `<p class="muted cv-note">and ${rows.length - show.length} more.</p>` : ""}
-    <p class="cv-note">ACS 5-year county estimates${vint}.</p>
+    ${rows.length > show.length ? `<p class="muted cv-note">y ${rows.length - show.length} más.</p>` : ""}
+    <p class="cv-note">Estimaciones por territorio${vint}.</p>
   </div>`;
 }
 
@@ -197,13 +197,13 @@ function economy(m) {
   const gi = m.gdpInds;
   const maxShare = gi.length ? Math.max(...gi.map((d) => Math.max(d.share, d.natShare))) : 1;
   const gdpRow = (d) => d.undisclosed
-    ? `<div class="cv-ind und" title="BEA withholds some county figures to protect individual businesses: ${esc(d.missing.map((k) => nat.industries?.[k] || k).join(", ") || "several industries")}. This is the metro's GDP minus every disclosed industry.">
+    ? `<div class="cv-ind und" title="Parte del dato no se publica: ${esc(d.missing.map((k) => nat.industries?.[k] || k).join(", ") || "varios sectores")}. Es el PIB de la ciudad menos el de los sectores publicados.">
       <span class="cv-ind-ic" style="--bg:${esc(d.color)}">${icon(d.icon, "?", { size: 13 })}</span>
       <span class="cv-ind-n">${esc(d.short)}</span>
       <span class="cv-ind-v">${money(d.value)} <small>${pct(d.share, 0)}</small></span>
       ${bar(d.share / maxShare, "#7c8494", 0)}
     </div>`
-    : `<div class="cv-ind" title="${esc(d.label)}: ${money(d.value)} (${pct(d.share)} of the metro's GDP; U.S. ${pct(d.natShare)})${d.estimated ? ". Includes an estimate for small counties whose figure BEA withholds." : ""}">
+    : `<div class="cv-ind" title="${esc(d.label)}: ${money(d.value)} (${pct(d.share)} del PIB de la ciudad; España ${pct(d.natShare)})${d.estimated ? ". Incluye una estimación para la parte no publicada." : ""}">
       <span class="cv-ind-ic" style="--bg:${esc(d.color)}">${icon(d.icon, "•", { size: 13 })}</span>
       <span class="cv-ind-n">${esc(d.short)}${lqBadge(d.lq)}</span>
       <span class="cv-ind-v">${d.estimated ? "≈" : ""}${money(d.value)} <small>${pct(d.share, 0)}</small></span>
@@ -225,8 +225,8 @@ function economy(m) {
       ${gi.length > 8 ? `<details class="cv-more"><summary>Los ${gi.length} sectores</summary><div class="cv-inds">${gi.slice(8).map(gdpRow).join("")}</div></details>` : ""}`
       : `<p class="muted cv-note">Sin desglose por sectores para esta ciudad.</p>`}
     <p class="cv-note">${esc(nat.gdp_vintage || "")}, euros corrientes, contado donde se produce; las proporciones son del PIB total de la ciudad. ×N = la parte del PIB de ese sector comparada con su parte en España.${
-      gi.some((d) => d.estimated) ? " ≈ includes an estimate where BEA withholds a small county's figure (its sector total, split in U.S. proportions)." : ""}${
-      gi.some((d) => d.undisclosed) ? " Undisclosed = GDP that BEA withholds for confidentiality." : ""}</p>
+      gi.some((d) => d.estimated) ? " ≈ incluye una estimación donde el dato no se publica." : ""}${
+      gi.some((d) => d.undisclosed) ? " «No publicado» = PIB que no se publica por confidencialidad." : ""}</p>
   </section>`;
 }
 
@@ -246,7 +246,7 @@ function workforce(m) {
     <h3 id="cv-h-workforce">${icon("y-production", "⚙️", { size: 15 })}Empleo</h3>
     <p class="cv-lead">Dónde trabajan los ${int(m.city.employed)} ocupados estimados de la ciudad, por sector. <span class="cv-lq hi">×N</span> compara la proporción de empleo de cada sector con la de España.</p>
     <div class="cv-blds">${cards || `<p class="muted cv-note">Sin datos de sectores.</p>`}</div>
-    <p class="cv-note">${esc(m.nation.vintage)}, table C24030 (where residents work, by where they live). The map's districts come from jobs counted where the employers are (BLS QCEW): see Districts.</p>
+    <p class="cv-note">${esc(m.nation.vintage)}. Los distritos del mapa salen de otra fuente, el censo del INE (ocupados por rama de actividad): consulta Distritos.</p>
   </section>`;
 }
 
@@ -255,7 +255,7 @@ function resources(m) {
   const list = m.sites.map((s, k) => {
     const t = s.type;
     const val = resourceValue(s.item, t, compact);
-    return `<button type="button" class="cv-site" data-site="${k}" title="Fly to ${esc(s.item.name)}">
+    return `<button type="button" class="cv-site" data-site="${k}" title="Ir a ${esc(s.item.name)}">
       <span class="cv-med" style="--bg:${esc(t?.color || "#3a4a5e")}">${glyph(t, 16)}</span>
       <span class="cv-site-t"><b>${esc(s.item.name)}</b><small>${esc(t?.name || s.item.type)}${s.item.state ? ` · ${esc(s.item.state)}` : ""}</small>
         ${s.item.detail ? `<small class="cv-site-d">${esc(s.item.detail)}</small>` : ""}</span>
@@ -266,15 +266,15 @@ function resources(m) {
   for (const s of m.sites) cats[s.type?.category || "other"] = (cats[s.type?.category || "other"] || 0) + 1;
   const mw = m.sites.filter((s) => s.type?.unit === "MW").reduce((a, s) => a + (s.item.value || 0), 0);
   const summary = m.sites.length
-    ? `<p class="cv-lead">${m.sites.length} mapped site${m.sites.length === 1 ? "" : "s"}${
-      mw ? ` · ${mw >= 1000 ? `${(mw / 1000).toFixed(1)} GW` : `${Math.round(mw)} MW`} of mapped generating capacity` : ""}. Click one to fly there.</p>`
+    ? `<p class="cv-lead">${m.sites.length} recurso${m.sites.length === 1 ? "" : "s"} en el mapa${
+      mw ? ` · ${mw >= 1000 ? `${(mw / 1000).toFixed(1)} GW` : `${Math.round(mw)} MW`} de potencia cartografiada` : ""}. Pulsa uno para ir hasta él.</p>`
     : `<p class="muted cv-note">No hay recursos cartografiados en esta ciudad.</p>`;
   return `
   <section class="cv-sec" id="cv-resources" data-sec="resources" aria-labelledby="cv-h-resources">
     <h3 id="cv-h-resources">${icon("resources", "⛏️", { size: 15 })}Recursos</h3>
     ${summary}
     <div class="cv-sites">${list}</div>
-    ${m.sites.length ? `<p class="cv-note">Sites whose hex centre lies in one of the metro's counties. Mapped sites only, not the metro's full capacity.</p>` : ""}
+    ${m.sites.length ? `<p class="cv-note">Recursos cuyo hexágono cae dentro de la ciudad. Solo los que están en el mapa, no toda su capacidad.</p>` : ""}
   </section>`;
 }
 

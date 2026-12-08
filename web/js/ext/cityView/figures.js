@@ -8,7 +8,7 @@
 //
 //   loadPainter() → Promise<void>          try render/art/people.js once
 //   figureCanvas(row, key, cssH, dpr) → canvas   a cached canvas of one figure, cssH css px tall, 2:3 aspect
-//   CATEGORY_COLOR[row][key]                the colour a category uses in legends and the U.S. bar
+//   CATEGORY_COLOR[row][key]                the colour a category uses in legends and the national bar
 
 let external = null; // render/art/people.js's drawCitizen, once loaded
 let tried = null;
@@ -31,21 +31,34 @@ export function loadPainter() {
 export const CATEGORY_COLOR = {
   workforce: {
     executive: "#3d4f86", engineer: "#2f8fc4", scholar: "#8a5bc4", healer: "#d8dde4", service: "#d07a3a",
-    clerk: "#c9a23a", farmer: "#6c9a3a", builder: "#e0b020", maker: "#8a5a3a",
+    clerk: "#c9a23a", farmer: "#6c9a3a", builder: "#e0b020", maker: "#8a5a3a", laborer: "#7a8a96",
   },
-  age: { child: "#7cc4e8", young: "#5fae6a", midlife: "#c08a4a", elder: "#a8a4b8" },
+  age: { child: "#7cc4e8", young: "#5fae6a", midlife: "#c08a4a", senior: "#b07a8a", elder: "#a8a4b8" },
   commute: {
     drove_alone: "#c0503a", carpool: "#d0a040", transit: "#3a8ad0", walk: "#5fae6a", other: "#9a6ac4", home: "#c9a45c",
+    // Spain: where employed residents work
+    local: "#5fae6a", province: "#c0503a", region: "#3a8ad0", far: "#9a6ac4",
   },
   education: {
     less_than_hs: "#7a7f88", high_school: "#a88a5a", some_college: "#5f9ac4", bachelors: "#3a6ad0", graduate: "#7a3ac4",
+    // Spain
+    primary: "#7a7f88", lower_secondary: "#a88a5a", upper_secondary: "#c9a45c", vocational: "#5f9ac4",
+    university: "#3a6ad0", postgraduate: "#7a3ac4",
   },
-  nativity: { born_in_state: "#c9a45c", other_state: "#5f9a7a", native_abroad: "#5a8ac0", foreign_born: "#c45a7a" },
+  nativity: {
+    born_in_state: "#c9a45c", other_state: "#5f9a7a", native_abroad: "#5a8ac0", foreign_born: "#c45a7a",
+    // Spain
+    muni: "#c9a45c", province: "#a8b86a", region: "#5f9a7a", other_region: "#5a8ac0", abroad: "#c45a7a",
+  },
 };
 
 const SKIN = "#e9cfa4"; // one parchment tone for every figure: the rows show occupations, ages and journeys, not race
 const SKIN_RIM = "#7a5a32";
 const INK = "#120d06";
+
+// Spanish keys the citizen painter would read as another kind (it aliases "senior" to its elder with a cane):
+// always drawn here.
+const OWN = new Set(["age|senior"]);
 
 const cache = new Map(); // `${row}|${key}|${cssH}|${dpr}` → canvas
 
@@ -60,7 +73,7 @@ export function figureCanvas(row, key, cssH, dpr = 1) {
   const ctx = cv.getContext("2d");
   ctx.scale(dpr, dpr);
   let done = false;
-  if (external) {
+  if (external && !OWN.has(`${row}|${key}`)) {
     try {
       done = external(ctx, key, cssW / 2, cssH / 2, cssH, { row, color: CATEGORY_COLOR[row]?.[key] }) !== false;
     } catch (e) {
@@ -695,3 +708,38 @@ const PAINT = {
     },
   },
 };
+
+// Spain's categories (citizens.json from the INE census): mostly the figures above under new keys.
+Object.assign(PAINT.workforce, {
+  laborer(ctx, c) {
+    person(ctx, c, { hair: "#4a3420", legCol: "#3a4a5a" });
+    // a broom
+    ctx.strokeStyle = "#8a6a3a";
+    ctx.lineWidth = 0.07;
+    ctx.beginPath();
+    ctx.moveTo(1.72, 1.2);
+    ctx.lineTo(1.58, 2.35);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(1.42, 2.62);
+    ctx.lineTo(1.5, 2.3);
+    ctx.lineTo(1.68, 2.32);
+    ctx.lineTo(1.74, 2.64);
+    ctx.closePath();
+    outlined(ctx, "#d8b860", 0.05);
+  },
+});
+PAINT.age.senior = (ctx, c) => { person(ctx, c, { hair: "#c8c4bc" }); };
+Object.assign(PAINT.commute, {
+  local: PAINT.commute.walk, province: PAINT.commute.drove_alone, region: PAINT.commute.transit,
+  far: PAINT.nativity.other_state,
+});
+Object.assign(PAINT.education, {
+  primary: PAINT.education.less_than_hs, lower_secondary: PAINT.education.high_school,
+  upper_secondary: PAINT.education.high_school, vocational: PAINT.education.some_college,
+  university: PAINT.education.bachelors, postgraduate: PAINT.education.graduate,
+});
+Object.assign(PAINT.nativity, {
+  muni: PAINT.nativity.born_in_state, province: PAINT.nativity.born_in_state, region: PAINT.nativity.other_state,
+  other_region: PAINT.nativity.other_state, abroad: PAINT.nativity.foreign_born,
+});

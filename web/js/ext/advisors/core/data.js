@@ -407,6 +407,31 @@ function extendMilitary(data, mil) {
 function extendDistricts(data, d) {
   const { metros, counties } = data.levels;
   const cat = new Map((d.catalog || []).map((c) => [c.id, c]));
+  if ((d.sources || []).includes("ine_censo")) {
+    // Spain: employed residents by CNAE section (INE census); no pay, no counties.
+    const v = d.vintage || "INE, censo";
+    metros.addFields([
+      F4("city_type", "Tipo de ciudad", "text", { source: "ine_censo", group: "Distritos", description: `El distintivo de la ciudad: su distrito más fuerte, con el nombre de su rama más destacada cuando la hay (${v}). En blanco: ningún distrito cumple la regla (economía diversificada).` }),
+      F4("districts", "Distritos", "text", { source: "ine_censo", group: "Distritos", description: `Distritos de industria que cumple la ciudad, del más fuerte al más débil. ${d.rule?.text || ""}` }),
+      F4("n_districts", "Número de distritos", "int", { source: "ine_censo", group: "Distritos", description: "Cuántos distritos cumplen la regla (hasta 5)." }),
+      F4("census_jobs", "Ocupados residentes", "int", { unit: "ocupados, donde viven", source: "ine_censo", group: "Distritos", description: `Ocupados de 16 y más años que viven en la ciudad, con rama de actividad conocida (${v}).` }),
+      F4("top_industry", "Rama más especializada", "text", { source: "ine_censo", group: "Distritos", description: "La sección de la CNAE con el mayor cociente de localización y al menos 500 ocupados." }),
+      F4("top_lq", "Su cociente de localización", "lq", { unit: "× su peso en España", source: "ine_censo", group: "Distritos", description: "Cociente de localización de la rama más especializada: su peso entre los ocupados de la ciudad ÷ su peso en España." }),
+    ]);
+    for (const r of metros.rows) {
+      const c = d.cities?.[r.key];
+      const top = c?.top?.[0];
+      Object.assign(r.v, {
+        city_type: c?.badge?.label ?? null,
+        districts: c ? (c.districts || []).map((x) => cat.get(x.id)?.name || x.id).join(", ") || null : null,
+        n_districts: c ? (c.districts || []).length : null,
+        census_jobs: c?.emp ?? null,
+        top_industry: top ? d.industries?.[top.naics]?.title || top.naics : null,
+        top_lq: top?.lq ?? null,
+      });
+    }
+    return;
+  }
   const vint = d.vintage || "BLS QCEW";
   const lb = (x) => (x?.lower_bound ? " (at least)" : "");
   metros.addFields([
@@ -455,6 +480,29 @@ const CZ = [
 ];
 function extendCitizens(data, cz) {
   const { metros } = data.levels;
+  if ((cz.sources || []).includes("ine_censo")) {
+    // Spain: every category of every row, as a share (INE census).
+    const grp = { workforce: "Ciudadanos: oficios", age: "Ciudadanos: edad", commute: "Ciudadanos: dónde trabajan", education: "Ciudadanos: estudios", nativity: "Ciudadanos: origen" };
+    const rowDesc = cz.rows || {};
+    const all = Object.entries(cz.groups || {}).flatMap(([row, list]) => list.map((g) => [row, g.key, g.label]));
+    metros.addFields([
+      ...all.map(([row, key, lbl]) => F4(`cz_${row}_${key}`, lbl, "pct", {
+        unit: `de ${(rowDesc[row] || row).toLowerCase()}`, source: "ine_censo", group: grp[row] || "Ciudadanos",
+        description: `${lbl}: peso entre ${(rowDesc[row] || row).toLowerCase()} (${cz.vintage || "INE, censo"}${cz.years?.[row] ? `, datos de ${cz.years[row]}` : ""}). En blanco donde el INE no publica la tabla.`,
+      })),
+      F4("cz_university", "Con estudios universitarios", "pct", { unit: "de 15 años o más", source: "ine_censo", group: grp.education, description: "Personas de 15 años o más con un grado, diplomatura, licenciatura, máster o doctorado." }),
+      F4("cz_specialist", "Ciudadano más destacado", "text", { source: "ine_censo", group: "Ciudadanos", description: `El grupo con más peso frente al de España (al menos 1,5×). ${cz.rule?.text || ""}` }),
+    ]);
+    const label = new Map(all.map(([row, key, lbl]) => [`${row}.${key}`, lbl]));
+    for (const r of metros.rows) {
+      const c = cz.cities?.[r.key];
+      for (const [row, key] of all) r.v[`cz_${row}_${key}`] = c?.[row]?.shares?.[key] ?? null;
+      r.v.cz_university = c?.education?.university_plus ?? null;
+      const sp = (c?.specialists || []).find((x) => x.ratio >= 1);
+      r.v.cz_specialist = sp ? `${label.get(`${sp.row}.${sp.key}`) || sp.key} ×${sp.ratio.toFixed(1)}` : null;
+    }
+    return;
+  }
   const vint = cz.vintage || "ACS 1-year";
   const label = new Map(Object.entries(cz.groups || {}).flatMap(([row, list]) => list.map((g) => [`${row}.${g.key}`, g.label])));
   const rowDesc = cz.rows || {};

@@ -1,5 +1,5 @@
-// City View "Districts": the metro's real industry specialisation (districts.json, BLS QCEW) as strategy-game
-// districts, plus the Encampment tier from military.json (installations + armed-forces residents).
+// City View "Distritos": the city's real industry specialisation (districts.json, INE census: employed residents by
+// CNAE section) as strategy-game districts, plus the Encampment tier from military.json (installations).
 //
 //   cityDistricts(ddata, mil, id) → [district]   the metro's districts, strongest first, each with what the dock and
 //                                                the map plaques need ({id, name, short, color, icon, lq, emp, …})
@@ -17,12 +17,12 @@ const FALLBACK = {
   campus: ["y-science", "🎓"], commercial_hub: ["i-finance", "💰"], industrial_zone: ["i-manufacturing", "🏭"],
   harbor: ["i-transportation", "⚓"], theater_square: ["i-arts", "🎭"], entertainment_complex: ["i-accommodation", "🎡"],
   aerodrome: ["i-transportation", "✈️"], government_plaza: ["i-public_admin", "🏛"], encampment: [null, "⛺"],
-  aqueduct: ["i-utilities", "💧"],
+  aqueduct: ["i-utilities", "💧"], logistics: ["i-transportation", "🚚"],
 };
 const SHORT = {
-  campus: "Campus", commercial_hub: "Commerce", industrial_zone: "Industry", harbor: "Harbor", theater_square: "Theater",
-  entertainment_complex: "Leisure", aerodrome: "Aerodrome", government_plaza: "Gov. plaza", encampment: "Plaza militar",
-  aqueduct: "Aqueduct",
+  campus: "Campus", commercial_hub: "Finanzas", industrial_zone: "Industria", harbor: "Puerto", theater_square: "Artes",
+  entertainment_complex: "Turismo", aerodrome: "Aeródromo", government_plaza: "Gobierno", encampment: "Plaza militar",
+  aqueduct: "Acueducto", logistics: "Logística",
 };
 const TIER = { garrison: "Guarnición", fortress: "Fortaleza" };
 
@@ -86,7 +86,7 @@ export function badgeOf(ddata, id) {
   if (!ddata) return ddata; // undefined (loading) or null (missing)
   const row = ddata.cities?.[id];
   if (!row) return null;
-  if (!row.badge) return { label: "Diversified", text: "No district passes the rule: no industry group stands out.", color: "#6a7484", icon: null, district: null };
+  if (!row.badge) return { label: "Diversificada", text: "Ningún distrito cumple la regla: ninguna rama de actividad destaca.", color: "#6a7484", icon: null, district: null };
   const c = catalog(ddata).get(row.badge.district) || {};
   return { ...row.badge, color: c.color || "#6a7484", icon: iconFor(row.badge.district, c), emoji: FALLBACK[row.badge.district]?.[1] };
 }
@@ -94,7 +94,7 @@ export function badgeOf(ddata, id) {
 export function badgeHtml(m, ddata) {
   const b = badgeOf(ddata, m.city.id);
   if (!b) return "";
-  return `<span class="cv-type${b.district ? "" : " plain"}" style="--tc:${esc(b.color)}" title="City type: ${esc(b.text || b.label)} (BLS QCEW ${esc(String(ddata.year || ""))})">
+  return `<span class="cv-type${b.district ? "" : " plain"}" style="--tc:${esc(b.color)}" title="Tipo de ciudad: ${esc(b.text || b.label)} (INE, censo ${esc(String(ddata.year || ""))})">
     <span class="cv-type-ic">${icon(b.icon, b.emoji || "◆", { size: 13 })}</span>${esc(b.label)}</span>`;
 }
 
@@ -104,31 +104,31 @@ const signed = (x) => (x == null ? "–" : `${x >= 0 ? "+" : "−"}${Math.abs(x 
 function lqTag(lq, lb, tip) {
   if (lq == null) return "";
   const cls = lq >= 1.25 ? "hi" : lq <= 0.75 ? "lo" : "mid";
-  return `<span class="cv-lq ${cls}" title="${esc(tip || `Location quotient: ${lq.toFixed(2)}× the national share of jobs`)}">×${ge(lb)}${lq.toFixed(1)}</span>`;
+  return `<span class="cv-lq ${cls}" title="${esc(tip || `Cociente de localización: ${lq.toFixed(2)}× su peso en España`)}">×${ge(lb)}${lq.toFixed(1)}</span>`;
 }
 
 function districtCard(d, row, ddata, mil) {
   const nat = ddata?.national || {};
   const c = d.cat || {};
   const lb = !!d.lower_bound;
-  const supTip = lb ? ` BLS withheld part of this in ${d.suppressed} member count${d.suppressed === 1 ? "y" : "ies"}, so it is a lower bound.` : "";
+  const supTip = lb ? " Falta parte del dato, así que es una cota inferior." : "";
   const facts = [];
   if (d.emp != null) {
-    facts.push(`<div><span>Jobs</span><b>${ge(lb)}${compact(d.emp)}</b><small>${d.share != null ? `${pct(d.share, 1)} of the metro` : ""}</small></div>`);
+    facts.push(`<div><span>Ocupados</span><b>${ge(lb)}${compact(d.emp)}</b><small>${d.share != null ? `${pct(d.share, 1)} de la ciudad` : ""}</small></div>`);
   }
   if (d.avg_pay != null) {
-    facts.push(`<div><span>Avg pay</span><b>${money(d.avg_pay)}</b><small>${row?.avg_pay != null ? `metro ${money(row.avg_pay)}` : ""}</small></div>`);
+    facts.push(`<div><span>Sueldo medio</span><b>${money(d.avg_pay)}</b><small>${row?.avg_pay != null ? `ciudad ${money(row.avg_pay)}` : ""}</small></div>`);
   }
   if (d.strength != null) {
-    facts.push(`<div title="Jobs above the national norm: jobs − jobs ÷ LQ (how districts are ranked)"><span>Above norm</span><b>${ge(lb)}${compact(Math.max(0, d.strength))}</b><small>jobs</small></div>`);
+    facts.push(`<div title="Ocupados por encima de la norma nacional: ocupados − ocupados ÷ cociente (así se ordenan los distritos)"><span>Sobre la norma</span><b>${ge(lb)}${compact(Math.max(0, d.strength))}</b><small>ocupados</small></div>`);
   }
   let spec = "";
   if (d.sub && d.subName) {
     // the speciality's own withheld flag (districts.json sub_lower_bound; older files: the top-industries row)
     const slb = d.sub_lower_bound ?? !!(row?.top || []).find((t) => t.naics === d.sub)?.lower_bound;
-    spec = `<p class="cv-dc-sub">${d.via === "specialty" ? "Qualifies through" : "Strongest speciality"}: <b>${esc(d.subName)}</b> ${lqTag(d.sub_lq, slb, slb ? `Location quotient: at least ${d.sub_lq.toFixed(2)}× the national share (BLS withheld part of it, so it is a lower bound)` : undefined)}${
-      d.sub_emp != null ? ` <small>${ge(slb)}${compact(d.sub_emp)} jobs</small>` : ""}${
-      d.via === "specialty" && d.lq != null ? `<br><small>The district's industries as a whole are ${d.lq.toFixed(2)}× the national share; this speciality alone passes the rule.</small>` : ""}</p>`;
+    spec = `<p class="cv-dc-sub">${d.via === "specialty" ? "Entra por" : "Rama más destacada"}: <b>${esc(d.subName)}</b> ${lqTag(d.sub_lq, slb, slb ? `Cociente de localización: al menos ${d.sub_lq.toFixed(2)}× su peso en España (cota inferior)` : undefined)}${
+      d.sub_emp != null ? ` <small>${ge(slb)}${compact(d.sub_emp)} ocupados</small>` : ""}${
+      d.via === "specialty" && d.lq != null ? `<br><small>Las ramas del distrito juntas pesan ${d.lq.toFixed(2)}× lo que en España; esta rama sola ya cumple la regla.</small>` : ""}</p>`;
   }
   let milHtml = "";
   if (d.military) {
@@ -137,7 +137,7 @@ function districtCard(d, row, ddata, mil) {
     const names = (mc.installations || []).map((i) => inst.get(i)?.name).filter(Boolean);
     milHtml = `<div class="cv-dc-mil">
       <p><b>${esc(d.tierLabel)}</b>${mc.naval ? " (naval)" : ""}: ${mc.armed_forces != null
-        ? `${int(mc.armed_forces)} residents in the armed forces, ${pct(mc.share, mc.share < 0.01 ? 2 : 1)} of people 16 and over.`
+        ? `${int(mc.armed_forces)} residentes en las Fuerzas Armadas, el ${pct(mc.share, mc.share < 0.01 ? 2 : 1)} de los mayores de 16 años.`
         : `${int(mc.installation_count)} instalaci${mc.installation_count === 1 ? "ón" : "ones"} militar${mc.installation_count === 1 ? "" : "es"} (${int(mc.points)} puntos).`}</p>
       ${names.length ? `<p class="cv-dc-inst">${names.slice(0, 5).map((n) => `<span>${esc(n)}</span>`).join("")}${
         mc.installation_count > Math.min(5, names.length) ? `<small>y ${mc.installation_count - Math.min(5, names.length)} más</small>` : ""}</p>` : ""}
@@ -148,7 +148,7 @@ function districtCard(d, row, ddata, mil) {
   return `<div class="cv-dc" style="--dc:${esc(d.color)}" title="${esc(c.description || "")}${esc(supTip)}">
     <div class="cv-dc-h"><span class="cv-dc-hex">${icon(d.icon, d.emoji, { size: 18 })}</span>
       <div class="cv-dc-t"><b>${title}</b><small>${esc(c.description || "")}</small></div>
-      ${d.lq != null ? lqTag(d.lq, lb, `Location quotient: the metro's share of jobs in these industries is ${d.lq.toFixed(2)}× the national share.${supTip}`) : ""}</div>
+      ${d.lq != null ? lqTag(d.lq, lb, `Cociente de localización: el peso de estas ramas entre los ocupados de la ciudad es ${d.lq.toFixed(2)}× su peso en España.${supTip}`) : ""}</div>
     ${facts.length ? `<div class="cv-dc-f">${facts.join("")}</div>` : ""}
     ${spec}${milHtml}${caveat}
   </div>`;
@@ -158,17 +158,19 @@ function topTable(row, ddata) {
   const top = row?.top || [];
   if (!top.length) return "";
   const max = Math.max(...top.map((t) => t.lq || 0), 1);
-  return `<h4 class="cv-h4">Most specialised industries <span class="muted">by location quotient</span></h4>
-  <div class="cv-top" role="table" aria-label="Most specialised industries">
-    <div class="cv-top-r cv-top-hd" role="row"><span role="columnheader">Industry</span><span role="columnheader">Jobs</span><span role="columnheader">×US</span><span role="columnheader">Pay</span><span role="columnheader">1 yr</span></div>
+  const pay = top.some((t) => t.avg_pay != null);
+  const code = ddata.basis === "residence" ? "CNAE" : "NAICS";
+  return `<h4 class="cv-h4">Ramas más especializadas <span class="muted">por cociente de localización</span></h4>
+  <div class="cv-top${pay ? "" : " nopay"}" role="table" aria-label="Ramas más especializadas">
+    <div class="cv-top-r cv-top-hd" role="row"><span role="columnheader">Rama</span><span role="columnheader">Ocupados</span><span role="columnheader">×ES</span>${pay ? `<span role="columnheader">Sueldo</span>` : ""}<span role="columnheader" title="Variación en un año${ddata.change_from ? ` (${ddata.change_from}–${ddata.year})` : ""}">1 año</span></div>
     ${top.map((t) => {
-      const title = ddata.industries?.[t.naics]?.title || `NAICS ${t.naics}`;
+      const title = ddata.industries?.[t.naics]?.title || `${code} ${t.naics}`;
       const lb = !!t.lower_bound;
-      return `<div class="cv-top-r" role="row" title="${esc(title)} (NAICS ${esc(t.naics)})${lb ? `. Lower bound: BLS withheld it in ${t.suppressed} member count${t.suppressed === 1 ? "y" : "ies"}.` : ""}">
+      return `<div class="cv-top-r" role="row" title="${esc(title)} (${code} ${esc(t.naics)})${lb ? ". Cota inferior: falta parte del dato." : ""}">
         <span role="cell" class="cv-top-n">${esc(title)}<i style="width:${((Math.log(1 + (t.lq || 0)) / Math.log(1 + max)) * 100).toFixed(1)}%"></i></span>
         <span role="cell">${ge(lb)}${compact(t.emp)}</span>
         <span role="cell"><b>${t.lq != null ? `${ge(lb)}${t.lq.toFixed(1)}` : "–"}</b></span>
-        <span role="cell">${money(t.avg_pay)}</span>
+        ${pay ? `<span role="cell">${money(t.avg_pay)}</span>` : ""}
         <span role="cell" class="${t.oty_pct == null ? "" : t.oty_pct >= 0 ? "good" : "bad"}">${signed(t.oty_pct)}</span></div>`;
     }).join("")}
   </div>`;
@@ -176,7 +178,7 @@ function topTable(row, ddata) {
 
 /** The Districts section body. ddata: districts.json (undefined while loading, null when missing). */
 export function districtsHtml(m, ddata, mil) {
-  if (ddata === undefined) return `<p class="muted cv-note">Loading districts…</p>`;
+  if (ddata === undefined) return `<p class="muted cv-note">Cargando distritos…</p>`;
   if (!ddata) {
     // No industry districts for Spain yet; a garrison city still gets its military card (military.json).
     const only = mil?.cities?.[m.city.id] ? cityDistricts(null, mil, m.city.id) : [];
@@ -190,26 +192,25 @@ export function districtsHtml(m, ddata, mil) {
   const b = badgeOf(ddata, id);
   let lead;
   if (!row) {
-    lead = `<p class="cv-lead">BLS publishes no county employment for ${esc(m.city.name)}'s member counties, so it has no industry districts.</p>`;
+    lead = `<p class="cv-lead">El INE no publica los ocupados por rama de actividad de ${esc(m.city.name)}, así que no tiene distritos de industria.</p>`;
   } else {
-    const cnt = row.counties ? ` from ${row.counties[0]} of ${row.counties[1]} member count${row.counties[1] === 1 ? "y" : "ies"}` : "";
     lead = `<p class="cv-lead">${b?.district ? `<b class="cv-type-l" style="--tc:${esc(b.color)}">${esc(b.label)}</b> · ${esc(b.text || "")}. ` : ""}${
-      int(row.emp)} jobs counted${esc(cnt)}, average pay ${money(row.avg_pay)} (U.S. ${money(ddata.national?.avg_pay)}).</p>`;
+      int(row.emp)} ocupados viven en la ciudad${row.avg_pay != null ? `, sueldo medio ${money(row.avg_pay)} (España ${money(ddata.national?.avg_pay)})` : ""}.</p>`;
   }
   const cards = list.length
     ? `<div class="cv-dcs">${list.map((d) => districtCard(d, row, ddata, mil)).join("")}</div>`
-    : row ? `<p class="muted cv-note">No district passes the rule here: the metro's jobs are spread like the nation's.</p>` : "";
-  const milRule = mil?.rule && list.some((d) => d.military) ? `<p><b>Encampment tier</b> (military.json): ${esc(mil.rule)}</p>` : "";
+    : row ? `<p class="muted cv-note">Aquí ningún distrito cumple la regla: sus ocupados se reparten como los de España.</p>` : "";
+  const milRule = mil?.rule && list.some((d) => d.military) ? `<p><b>Plaza militar</b> (capa Militar): ${esc(mil.rule)}</p>` : "";
   return `${lead}
     ${cards}
     ${topTable(row, ddata)}
     <div class="cv-schematic">
-      <p><b>◆ On the map</b> each district stands as a plaque on a metro hex near the city. The positions are schematic: they show what the metro specialises in, not where the jobs are.</p>
+      <p><b>◆ En el mapa</b> cada distrito aparece como una placa en una casilla de la ciudad. Las posiciones son esquemáticas: muestran en qué se especializa la ciudad, no dónde están los empleos.</p>
     </div>
-    <details class="cv-more cv-rule"><summary>How districts are chosen</summary>
+    <details class="cv-more cv-rule"><summary>Cómo se eligen los distritos</summary>
       <p>${esc(ddata.rule?.text || "")}</p>${milRule}
-      <p>QCEW counts jobs where the employer is, not where workers live; it leaves out the self-employed, most farm workers, railroads and uniformed military.</p>
+      <p>El censo cuenta a los ocupados donde viven, no donde trabajan, y solo por grandes ramas (secciones de la CNAE, una letra): por eso un distrito no puede afinar más, como «puerto» frente a «transporte por carretera».</p>
     </details>
-    <p class="cv-note">${esc(ddata.vintage || "BLS QCEW")}, all ownerships (federal and state only for the Government plaza and Encampment). ×N = location quotient; ≥ = a lower bound (BLS withheld a county's figure).${
-      mil && list.some((d) => d.military) ? ` Encampment tier: ${esc(typeof mil.vintage === "object" ? [mil.vintage.installations, mil.vintage.acs].filter(Boolean).join("; ") : mil.vintage || "")}.` : ""}</p>`;
+    <p class="cv-note">${esc(ddata.vintage || "INE, censo")}. ×N = cociente de localización (el peso de la rama en la ciudad dividido por su peso en España).${
+      mil && list.some((d) => d.military) ? ` Plaza militar: ${esc(typeof mil.vintage === "object" ? [mil.vintage.installations, mil.vintage.acs].filter(Boolean).join("; ") : mil.vintage || "")}.` : ""}</p>`;
 }
