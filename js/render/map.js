@@ -63,7 +63,7 @@ function layerOpts(ctx, vp, w, opts, extra) {
   const Rpx = w.grid.R * s;
   return {
     Rpx, s, dpr, lod: lodFor(Rpx),
-    lens: opts.lens || null, selectedCity: opts.selectedCity || null, showResources: !!opts.showResources,
+    lens: opts.lens || null, selectedCity: opts.selectedCity || null, showResources: !!opts.showResources, lite: !!opts.lite,
     snapshot: !!opts.snapshot, app: opts.app || null,
     // ctx back to world units (km, the default when draw() is called) or to screen css px of this canvas
     world: () => ctx.setTransform(dpr * s, 0, 0, dpr * s, -vp.x0 * dpr * s, -vp.y0 * dpr * s),
@@ -186,7 +186,8 @@ export function drawStatic(ctx, vp, w, opts) {
   // 4. Biome + relief glyphs (terrain view only, readable sizes only).
   lap("grid");
   upTo(Z.GLYPHS);
-  if (!opts.lens && Rpx > GLYPHS_MIN_RPX) drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod });
+  // opts.lite (a quick render while the map moves, see main.js): no terrain art; it is painted once the view rests.
+  if (!opts.lens && !opts.lite && Rpx > GLYPHS_MIN_RPX) drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod });
   lap("glyphs");
 
   // 5. Rivers and borders, clipped to the world rectangle.
