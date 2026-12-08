@@ -38,7 +38,7 @@ export function initPedia(data) {
       propia proyección, así que su forma y su tamaño son los reales, pero no su posición (está unos 1.000 km más al
       suroeste).</p>
       <p><b>Ciudades</b>: los municipios de 50.000 habitantes o más y todas las capitales de provincia y autonómicas, con su
-      población de 2023 (Eurostat LAU), dibujados en su núcleo urbano (GeoNames). Su economía es una estimación: la de su
+      población oficial del padrón (INE), dibujados en su núcleo urbano (GeoNames). Su economía es una estimación: la de su
       provincia (Eurostat) multiplicada por su parte de la población provincial.</p>
       <p>SpainCIV es una adaptación a España de
       <a href="https://github.com/pablo-mayrgundter/usaciv" target="_blank" rel="noopener">usaciv</a>, el mapa de Estados
