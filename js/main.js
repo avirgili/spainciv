@@ -342,8 +342,10 @@ async function main() {
       lastUrlCamSig = urlCamSig;
       url.schedule();
     }
-    if (moving) requestDraw();
-    else if (selectionAnimates() && !document.hidden && !animTimer) {
+    if (moving) {
+      mapRender.wakeAnimation?.(now); // a flight or an eased zoom counts as use
+      requestDraw();
+    } else if (selectionAnimates() && !document.hidden && !animTimer) {
       // Keep the selected state's border highlight animating, at a gentle frame rate.
       animTimer = setTimeout(() => { animTimer = 0; requestDraw(); }, SELECT_ANIM_MS);
     }
@@ -352,6 +354,16 @@ async function main() {
   function selectionAnimates() {
     if (typeof mapRender.isAnimating === "function") return !!mapRender.isAnimating(state);
     return state.selectedState != null && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+  // Any input keeps the selected border animating (it rests after a while without input); resume it if it rested.
+  function wakeSelection() {
+    if (typeof mapRender.wakeAnimation !== "function") return;
+    const was = selectionAnimates();
+    mapRender.wakeAnimation();
+    if (!was && selectionAnimates()) requestDraw();
+  }
+  for (const type of ["pointermove", "pointerdown", "wheel", "keydown"]) {
+    window.addEventListener(type, wakeSelection, { passive: true });
   }
   function requestDraw() {
     if (!queued) {
@@ -434,6 +446,7 @@ async function main() {
 
   function moved() {
     lastInput = performance.now();
+    wakeSelection();
     userMoved = true;
     dockFramed = false;
     hideTooltip();
