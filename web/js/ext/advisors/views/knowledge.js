@@ -6,7 +6,7 @@ import { createTable } from "../core/table.js";
 import { createScatter } from "../core/scatter.js";
 import { section, tiles, segmented, mapPicker, frameBtn, sourcesHtml, topBy } from "../core/view.js";
 import { rowsHighlight } from "../core/data.js";
-import { scienceLens } from "../core/lenses.js";
+import { scienceLens, countyLens } from "../core/lenses.js";
 
 const METRO_MIN = 250000;
 
@@ -27,9 +27,11 @@ export function mount(ctx) {
 
   el.insertAdjacentHTML("beforeend", tiles([
     { label: "Trabajadores de ciencia", value: count3(usSci), sub: `el ${pct(usShare)} de los ocupados`, color: sci?.color },
-    { label: "Titulados superiores", value: pct(wavg("bachelors")), sub: "aún sin datos de España" },
-    { label: "Banda ancha", value: pct(wavg("broadband")), sub: "aún sin datos de España" },
+    { label: "Con estudios universitarios", value: pct(wavg("bachelors")), sub: fin(wavg("bachelors")) ? "personas de 15 años o más (censo)" : "aún sin datos" },
+    ...(counties?.field("broadband") ? [{ label: "Banda ancha", value: pct(wavg("broadband")), sub: "hogares" }] : []),
   ]));
+  const hasBB = !!counties?.field("broadband");
+  const degLens = () => app.lensById?.get("bachelors") ? "bachelors" : countyLens(data, "bachelors", { name: "Universitarios", group: "prosperity" });
 
   // --- the map: degrees by default (the scatter's x axis), or the Science yield's share by metro ----------------
   const mapRow = document.createElement("div");
@@ -38,9 +40,9 @@ export function mount(ctx) {
   const picker = mapPicker(ctx, mapRow, {
     value: counties ? "bachelors" : "science",
     options: [
-      ...(counties ? [{ value: "bachelors", label: "Titulados", lens: () => "bachelors" }] : []),
+      ...(counties ? [{ value: "bachelors", label: "Universitarios", lens: degLens }] : []),
       { value: "science", label: "Empleo en ciencia", lens: () => scienceLens(data) },
-      ...(counties ? [{ value: "broadband", label: "Banda ancha", lens: () => "broadband" }] : []),
+      ...(hasBB ? [{ value: "broadband", label: "Banda ancha", lens: () => "broadband" }] : []),
       { value: "terrain", label: "Terreno", lens: () => null },
     ],
   });
@@ -63,7 +65,7 @@ export function mount(ctx) {
     const list = mode === "abs" ? topBy(metros.rows, (r) => r.v.y_science, { n: 12 }) : topBy(metros.rows, share, { n: 12, min: METRO_MIN });
     barList(sHost, {
       rank: true, ariaLabel: "Líderes en ciencia",
-      rows: list.map((x) => ({ key: x.r.key, label: x.r.name, sub: mode === "abs" ? pct(share(x.r)) : `×${(share(x.r) / usShare).toFixed(2)} U.S.`, value: x.v, text: mode === "abs" ? count3(x.v) : pct(x.v), color: sci?.color, row: x.r })),
+      rows: list.map((x) => ({ key: x.r.key, label: x.r.name, sub: mode === "abs" ? pct(share(x.r)) : `×${(share(x.r) / usShare).toFixed(2)} España`, value: x.v, text: mode === "abs" ? count3(x.v) : pct(x.v), color: sci?.color, row: x.r })),
       onHover: (r) => link.hover(r ? rowsHighlight(metros, [r.row]) : null),
       onClick: (r) => metros.focus(r.row),
     });
@@ -77,31 +79,33 @@ export function mount(ctx) {
   }
 
   // --- degrees vs income ----------------------------------------------------------------------------------------
-  const dBody = section(el, { title: "Degrees and income", note: "Share of adults with a bachelor's degree or more against median household income; colour = broadband. Drag to select; hover the map to find a place." });
+  const cKey = hasBB ? "broadband" : "foreign_born";
+  const cLabel = hasBB ? "Banda ancha" : "Nacidos en el extranjero";
+  const dBody = section(el, { title: "Estudios y renta", note: `Parte de la población con estudios universitarios frente a la renta media por hogar; color = ${cLabel.toLowerCase()}. Arrastra para seleccionar; pasa el ratón por el mapa para encontrar un lugar.` });
   const dCtl = document.createElement("div");
   dCtl.className = "adv-row";
   dBody.appendChild(dCtl);
   let level = "counties";
-  segmented(dCtl, { label: "Lugares", value: level, options: [{ value: "counties", label: "Provincias" }, { value: "metros", label: "Ciudades" }], onChange: (v) => { level = v; drawDeg(); } });
+  if (metros.rows.some((r) => fin(r.v.bachelors))) segmented(dCtl, { label: "Lugares", value: level, options: [{ value: "counties", label: "Provincias" }, { value: "metros", label: "Ciudades" }], onChange: (v) => { level = v; drawDeg(); } });
   const lv = () => data.levels[level];
-  const inc = (r) => (level === "counties" ? r.v.income : r.v.median_income);
-  const bbDom = robustDomain(counties.rows.map((r) => r.v.broadband), 0.02) || [0.7, 0.95];
+  const inc = (r) => (level === "counties" ? r.v.income_household ?? r.v.income : r.v.median_income);
+  const bbDom = robustDomain(counties.rows.map((r) => r.v[cKey]), 0.02) || [0.7, 0.95];
   const bbColor = colorScale({ type: "seq", domain: bbDom, ramp: RAMPS.seq });
   const scatter = createScatter(dBody, {
     height: 300, points: [],
-    x: { label: "Adults with a degree", fmt: (v) => fmtShort("pct", v) },
-    y: { label: "Median household income", fmt: money, log: true },
-    size: { label: "Population", fmt: count3, max: 14, min: 1.4 },
-    color: (c) => bbColor(c), colorLabel: "Broadband", colorFmt: (v) => pct(v),
+    x: { label: "Con estudios universitarios", fmt: (v) => fmtShort("pct", v) },
+    y: { label: "Renta media por hogar", fmt: money, log: true },
+    size: { label: "Población", fmt: count3, max: 14, min: 1.4 },
+    color: (c) => bbColor(c), colorLabel: cLabel, colorFmt: (v) => pct(v),
     onHover: (p) => link.hover(p ? rowsHighlight(lv(), [p.row]) : null),
     onClick: (p) => lv().focus(p.row),
     onBrush: (set) => {
       const sel = set ? lv().rows.filter((r) => set.has(r.key)) : [];
       link.base(sel.length ? rowsHighlight(lv(), sel, { dim: true }) : null, { frame: sel.length > 1 });
-      selInfo.innerHTML = sel.length ? `<b>${int(sel.length)}</b> ${level} · ${count3(sel.reduce((a, r) => a + (r.v.population || 0), 0))} people ${frameBtn()}<button type="button" class="adv-mini" data-clear>Clear</button>` : "";
+      selInfo.innerHTML = sel.length ? `<b>${int(sel.length)}</b> ${level === "counties" ? "provincias" : "ciudades"} · ${count3(sel.reduce((a, r) => a + (r.v.population || 0), 0))} habitantes ${frameBtn()}<button type="button" class="adv-mini" data-clear>Quitar</button>` : "";
     },
   });
-  dBody.insertAdjacentHTML("beforeend", rampLegend({ ramp: RAMPS.seq, domain: bbDom, fmt: (v) => fmtShort("pct", v), label: "Households with broadband" }));
+  dBody.insertAdjacentHTML("beforeend", rampLegend({ ramp: RAMPS.seq, domain: bbDom, fmt: (v) => fmtShort("pct", v), label: cLabel }));
   const selInfo = document.createElement("div");
   selInfo.className = "adv-brushinfo";
   dBody.appendChild(selInfo);
@@ -111,17 +115,19 @@ export function mount(ctx) {
     clearSel();
     const rows = lv().rows;
     scatter.update({
-      points: rows.map((r) => ({ key: r.key, x: r.v.bachelors, y: inc(r), s: r.v.population, c: r.v.broadband, label: r.name, sub: r.sub, row: r })),
+      points: rows.map((r) => ({ key: r.key, x: r.v.bachelors, y: inc(r), s: r.v.population, c: r.v[cKey], label: r.name, sub: r.sub, row: r })),
       labels: topBy(rows, (r) => r.v.population, { n: 6 }).map((x) => x.r.key),
     });
   }
   drawDeg();
 
   // --- broadband ------------------------------------------------------------------------------------------------
+  let bbHist = null;
+  if (hasBB) {
   const bBody = section(el, { title: "Who is offline", note: "Counties by the share of households with any broadband subscription (cable, fibre, DSL, satellite or a cellular data plan). Hover a bar to outline those counties." });
   const bHost = document.createElement("div");
   bBody.appendChild(bHost);
-  const bbHist = histogram(bHost, {
+  bbHist = histogram(bHost, {
     values: counties.rows.map((r) => ({ key: r.key, v: r.v.broadband })), bins: 30, domain: [0.5, 1], height: 120,
     fmt: (v) => fmtShort("pct", v), unitLabel: "counties", label: "Histogram of county broadband shares",
     colorOf: (_, t) => colorScale({ type: "seq", domain: [0, 1], ramp: RAMPS.seq })(t),
@@ -140,13 +146,14 @@ export function mount(ctx) {
     onHover: (r) => link.hover(r ? rowsHighlight(counties, [r]) : null),
     onClick: (r) => counties.focus(r),
   });
+  }
 
-  el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["acs_1yr", "acs_5yr"], [
+  el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["acs_1yr", "ine_censo"], [
     "Los trabajadores de ciencia son los de los sectores de información y comunicaciones y de actividades profesionales, científicas y técnicas (Eurostat): cuentan sectores enteros, no profesiones.",
-    `Degrees and broadband are ${esc(data.countyVintage)} county figures; metro values here are population-weighted roll-ups of their counties.`,
+    "Los estudios universitarios son los del censo del INE (personas de 15 años o más; grado, diplomatura, licenciatura, máster o doctorado), sumados por provincia.",
     "El mapa de empleo en ciencia colorea solo las ciudades (los hexágonos grises quedan fuera de ellas).",
-    "Broadband means any paid subscription, including a phone data plan: it measures access at home, not speed.",
-    ...(data.countiesOffMap ? [`${int(data.countiesOffMap)} of the smallest counties are smaller than one hex, so selecting them outlines nothing on the map.`] : []),
+    ...(hasBB ? ["La banda ancha cuenta cualquier suscripción de pago, también una tarifa de datos del móvil: mide el acceso en casa, no la velocidad."] : []),
+    ...(data.countiesOffMap ? [`${int(data.countiesOffMap)} de las provincias más pequeñas no llegan a un hexágono, así que al seleccionarlas no se marca nada en el mapa.`] : []),
   ]));
 
   return {
@@ -154,7 +161,7 @@ export function mount(ctx) {
       const r = h.cell >= 0 ? lv().rowAtCell(h.cell) : null;
       scatter.setHot(r ? r.key : null);
       const c = h.cell >= 0 ? counties.rowAtCell(h.cell) : null;
-      bbHist.setHot(c ? bbHist.binOf(c.v.broadband)?.i ?? null : null);
+      bbHist?.setHot(c ? bbHist.binOf(c.v.broadband)?.i ?? null : null);
     },
     onEscape() {
       if (scatter.selected) { clearSel(); return true; }

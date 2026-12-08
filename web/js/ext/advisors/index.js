@@ -89,7 +89,7 @@ export function install(app) {
       <div class="adv-grip" aria-hidden="true"></div>
       <header class="adv-head">
         <button type="button" class="adv-council-btn" data-adv="council" title="Todos los asesores">${icon("g-people", "👥", { size: 14 })}<span>Consejo</span></button>
-        <nav class="adv-tabs" role="tablist" aria-label="Advisors">${ADVISORS.map((a) => `<button type="button" role="tab" data-adv="${a.id}" aria-selected="false" title="${esc(`${a.name}: ${a.role}`)}" style="--adv:${a.color}">${emblem(a, 30)}<span class="sr-only">${esc(a.name)}</span></button>`).join("")}</nav>
+        <nav class="adv-tabs" role="tablist" aria-label="Asesores">${ADVISORS.map((a) => `<button type="button" role="tab" data-adv="${a.id}" aria-selected="false" title="${esc(`${a.name}: ${a.role}`)}" style="--adv:${a.color}">${emblem(a, 30)}<span class="sr-only">${esc(a.name)}</span></button>`).join("")}</nav>
         <button type="button" class="icon-btn adv-close" aria-label="Cerrar los asesores (Esc)" title="Cerrar (Esc)">${icon("close", "✕", { size: 12 })}</button>
       </header>
       <div class="adv-main" tabindex="-1"></div>`;

@@ -35,7 +35,7 @@ export function mount(ctx) {
   const ratioDomain = [2, 10];
   const ratioColor = colorScale({ type: "seq", domain: ratioDomain, ramp: RAMPS.heat });
   const lv = () => data.levels[level];
-  const inc = (r) => (level === "counties" ? r.v.income : r.v.median_income);
+  const inc = (r) => (level === "counties" ? r.v.income_household ?? r.v.income : r.v.median_income);
   const ratioOf = (r) => (fin(r.v.home_value) && fin(inc(r)) && inc(r) > 0 ? r.v.home_value / inc(r) : null);
   const scatter = createScatter(aBody, {
     height: 310, points: [],
@@ -85,7 +85,7 @@ export function mount(ctx) {
 
   // --- poverty --------------------------------------------------------------------------------------------------
   let povHist = null;
-  if (counties) {
+  if (counties?.field("poverty")) {
     const pBody = section(el, { title: "Poverty", note: "Counties by the share of people below the official poverty line. Hover a bar to outline those counties; the table lists them all." });
     const pCtl = document.createElement("div");
     pCtl.className = "adv-row";
@@ -155,7 +155,7 @@ export function mount(ctx) {
   }
   drawU();
 
-  el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["acs_1yr", "acs_5yr", "mivau_vivienda"], [
+  el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["acs_1yr", "ine_adrh", "mivau_vivienda", "ine_epa_paro"], [
     `Fuentes: ${esc(data.vintage)}. El paro de cada ciudad es el de su provincia; la renta, la de su propio municipio.`,
     "El alquiler es la mediana de las viviendas alquiladas de cada municipio según las declaraciones de la renta de los caseros (SERPAVI): no incluye los alquileres no declarados.",
     "El valor de la vivienda es una vivienda tipo de 90 m² al valor tasado medio de la provincia: no hay datos abiertos por municipio, así que todas las ciudades de una provincia comparten valor.",

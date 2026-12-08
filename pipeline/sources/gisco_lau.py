@@ -18,6 +18,16 @@ def _file(year: int) -> str:
     return f"LAU_RG_01M_{year}_4326.csv"
 
 
+def _area(row: dict, year: str) -> float | None:
+    """km². GISCO's 2023 file repeats the density in AREA_KM2, so the area is population ÷ density when they match."""
+    area = float(row["AREA_KM2"] or 0)
+    dens = float(row.get(f"POP_DENS_{year}") or 0)
+    pop = float(row.get(f"POP_{year}") or 0)
+    if dens and abs(area - dens) < 1e-6 * max(1.0, dens):
+        return round(pop / dens, 2) if pop else None
+    return round(area, 2) if area else None
+
+
 class GiscoLau(Source):
     info = SourceInfo(
         id="gisco_lau",
@@ -56,7 +66,7 @@ class GiscoLau(Source):
                 "population": int(float(row[f"POP_{YEAR}"])),
                 # None when the municipality did not exist with this code then (a merger or a split)
                 f"population_{GROWTH_FROM}": int(float(before[f"POP_{GROWTH_FROM}"])) if before else None,
-                "area_km2": round(float(row["AREA_KM2"]), 2),
+                "area_km2": _area(row, YEAR),
             }
         total = sum(m["population"] for m in municipalities.values())
         print(f"    {len(municipalities)} municipalities, {total:,} inhabitants; "

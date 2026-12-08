@@ -136,7 +136,7 @@ export function mount(ctx) {
     x: { label: "PIB por persona", fmt: (v) => money(v), log: true },
     y: { label: "Crecimiento de la población", fmt: (v) => fmtShort("signed", v) },
     size: { label: "Población", fmt: count3, max: 15, min: 2 },
-    refY: [{ v: n.growth ?? 0, label: `U.S. ${signedPct(n.growth)}` }],
+    refY: [{ v: n.growth ?? 0, label: `España ${signedPct(n.growth)}` }],
     onHover: (p) => { link.hover(p ? rowsHighlight(metros, [p.row]) : null); bubbles.setHot(p ? p.key : null); table.setHot(p ? p.key : null, false); },
     onClick: (p) => app.selectCity(p.row.ref),
     onBrush: (set) => {
