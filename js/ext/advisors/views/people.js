@@ -5,7 +5,7 @@ import { barList, histogram, rampLegend } from "../core/charts.js";
 import { createScatter } from "../core/scatter.js";
 import { section, tiles, segmented, mapPicker, frameBtn, sourcesHtml, topBy } from "../core/view.js";
 import { rowsHighlight } from "../core/data.js";
-import { growthLens } from "../core/lenses.js";
+import { growthLens, countyLens } from "../core/lenses.js";
 
 const METRO_MIN = 250000;
 
@@ -26,12 +26,13 @@ export function mount(ctx) {
   const mapRow = document.createElement("div");
   mapRow.className = "adv-sec adv-mapsec";
   el.appendChild(mapRow);
-  const lensOpt = (value, label, id) => ({ value, label, lens: () => id });
+  const lensOpt = (value, label, id) => ({ value, label, lens: () => app.lensById?.get(id) ? id : counties?.field(id) ? countyLens(data, id) : null });
+  const hasAge = !!counties?.field("median_age");
   const picker = mapPicker(ctx, mapRow, {
     value: "growth",
     options: [
       { value: "growth", label: "Crecimiento", lens: () => growthLens(data, gLevel) },
-      ...(counties ? [lensOpt("density", "Densidad", "density"), lensOpt("age", "Edad", "age"), lensOpt("foreign_born", "Nacidos fuera", "foreign_born")] : []),
+      ...(counties ? [lensOpt("density", "Densidad", "density"), ...(hasAge ? [lensOpt("age", "Edad", "age")] : []), lensOpt("foreign_born", "Nacidos fuera", "foreign_born")] : []),
       { value: "terrain", label: "Terreno", lens: () => null },
     ],
   });
@@ -68,16 +69,16 @@ export function mount(ctx) {
   }
 
   // --- density --------------------------------------------------------------------------------------------------
-  const dBody = section(el, { title: "How crowded", note: "Counties by residents per km² (log scale). Switch to <i>people</i> to weight each county by its population: most Americans live in the dense tail. Hover a bar to see those counties; click to keep them outlined." });
+  const dBody = section(el, { title: "Dónde se vive apretado", note: "Provincias según sus habitantes por km² (escala logarítmica). Cambia a <i>habitantes</i> para pesar cada provincia por su población. Pasa el ratón por una barra para ver esas provincias; haz clic para dejarlas marcadas." });
   const dCtl = document.createElement("div");
   dCtl.className = "adv-row";
   dBody.appendChild(dCtl);
   let weighted = false, pinnedBin = null;
-  segmented(dCtl, { label: "Count", value: "counties", options: [{ value: "counties", label: "Counties" }, { value: "people", label: "People" }], onChange: (v) => { weighted = v === "people"; drawHist(); } });
+  segmented(dCtl, { label: "Contar", value: "counties", options: [{ value: "counties", label: "Provincias" }, { value: "people", label: "Habitantes" }], onChange: (v) => { weighted = v === "people"; drawHist(); } });
   const dLens = document.createElement("button");
   dLens.type = "button";
   dLens.className = "adv-mini";
-  dLens.textContent = "Colour the map by density";
+  dLens.textContent = "Colorear el mapa por densidad";
   dLens.addEventListener("click", () => picker.set("density"));
   dCtl.appendChild(dLens);
   const histHost = document.createElement("div");
@@ -92,19 +93,19 @@ export function mount(ctx) {
   function drawHist() {
     histHost.innerHTML = "";
     const vals = counties.rows.map((r) => ({ key: r.key, v: r.v.density, w: r.v.population }));
-    const dom = [0.3, 30000];
+    const dom = [3, 10000];
     hist = histogram(histHost, {
       values: vals, log: true, bins: 30, domain: dom, weighted, height: 130,
-      fmt: (v) => fmtShort("float", v), unitLabel: "counties", weightFmt: (w) => `${count3(w)} people`,
-      label: "Histogram of county population density",
+      fmt: (v) => fmtShort("float", v), unitLabel: "provincias", weightFmt: (w) => `${count3(w)} habitantes`,
+      label: "Histograma de la densidad de población por provincia",
       colorOf: (_, t) => colorScale({ type: "seq", domain: [0, 1], ramp: densRamp })(t),
-      markers: [{ v: usDensity, label: "Lower-48 average" }],
+      markers: [{ v: usDensity, label: "Media de España" }],
       onHover: (bin) => link.hover(bin ? rowsHighlight(counties, bin.keys.map((k) => cByKey.get(k)), { dim: true }) : null),
       onClick: (bin) => {
         pinnedBin = pinnedBin === bin.i ? null : bin.i;
         const rows = pinnedBin != null ? bin.keys.map((k) => cByKey.get(k)) : [];
         link.base(rows.length ? rowsHighlight(counties, rows, { dim: true }) : null, { frame: rows.length > 1 });
-        binInfo.innerHTML = rows.length ? `<b>${int(rows.length)}</b> counties of ${fmtShort("float", bin.x0)}–${fmtShort("float", bin.x1)} people/km² · ${count3(rows.reduce((a, r) => a + (r.v.population || 0), 0))} people ${frameBtn()}<button type="button" class="adv-mini" data-clear>Clear</button>` : "";
+        binInfo.innerHTML = rows.length ? `<b>${int(rows.length)}</b> provincias de ${fmtShort("float", bin.x0)}–${fmtShort("float", bin.x1)} hab./km² · ${count3(rows.reduce((a, r) => a + (r.v.population || 0), 0))} habitantes ${frameBtn()}<button type="button" class="adv-mini" data-clear>Quitar</button>` : "";
       },
     });
   }
@@ -112,24 +113,25 @@ export function mount(ctx) {
   drawHist();
 
   // --- age and foreign-born -------------------------------------------------------------------------------------
-  const aBody = section(el, { title: "Age and immigration", note: "Each dot is a county: median age across, share born abroad up, size = population, colour = density. Drag a rectangle to select counties; they light up on the map. Hover the map to find a county here." });
+  const xKey = hasAge ? "median_age" : "growth";
+  const aBody = section(el, { title: hasAge ? "Edad e inmigración" : "Crecimiento e inmigración", note: `Cada punto es una provincia: ${hasAge ? "edad mediana" : `crecimiento de la población ${yrs.join("–")}`} en horizontal, nacidos en el extranjero en vertical, tamaño = población, color = densidad. Arrastra un rectángulo para seleccionar provincias; se iluminan en el mapa. Pasa el ratón por el mapa para encontrar una aquí.` });
   const aCtl = document.createElement("div");
   aCtl.className = "adv-row";
   aBody.appendChild(aCtl);
-  aCtl.innerHTML = `<span class="adv-note">Colour the map by</span><button type="button" class="adv-mini" data-map="age">median age</button><button type="button" class="adv-mini" data-map="foreign_born">born abroad</button>`;
+  aCtl.innerHTML = `<span class="adv-note">Colorear el mapa por</span>${hasAge ? `<button type="button" class="adv-mini" data-map="age">edad mediana</button>` : ""}<button type="button" class="adv-mini" data-map="foreign_born">nacidos fuera</button>`;
   aCtl.addEventListener("click", (e) => { const v = e.target.closest("[data-map]")?.dataset.map; if (v) picker.set(v); });
   const dDom = robustDomain(counties.rows.map((r) => r.v.density), 0.02, true) || [1, 2000];
   const dColor = colorScale({ type: "seq", domain: dDom, log: true, ramp: RAMPS.heat });
   const big = topBy(counties.rows, (r) => r.v.population, { n: 6 }).map((x) => x.r.key);
   const scatter = createScatter(aBody, {
     height: 310,
-    points: counties.rows.map((r) => ({ key: r.key, x: r.v.median_age, y: r.v.foreign_born, s: r.v.population, c: r.v.density, label: r.name, sub: r.sub, row: r })),
-    x: { label: "Median age", fmt: (v) => String(+v.toFixed(0)) },
-    y: { label: "Born abroad", fmt: (v) => fmtShort("pct", v) },
-    size: { label: "Population", fmt: count3, max: 14, min: 1.4 },
-    color: (c) => dColor(c), colorLabel: "Density", colorFmt: (v) => `${fmtValue("float", v)} /km²`,
+    points: counties.rows.map((r) => ({ key: r.key, x: r.v[xKey], y: r.v.foreign_born, s: r.v.population, c: r.v.density, label: r.name, sub: r.sub, row: r })),
+    x: hasAge ? { label: "Edad mediana", fmt: (v) => String(+v.toFixed(0)) } : { label: "Crecimiento", fmt: (v) => signedPct(v, 1) },
+    y: { label: "Nacidos en el extranjero", fmt: (v) => fmtShort("pct", v) },
+    size: { label: "Población", fmt: count3, max: 14, min: 1.4 },
+    color: (c) => dColor(c), colorLabel: "Densidad", colorFmt: (v) => `${fmtValue("float", v)} /km²`,
     labels: big,
-    refX: fin(medianOf(counties.rows, "median_age")) ? [{ v: medianOf(counties.rows, "median_age"), label: "median county" }] : [],
+    refX: fin(medianOf(counties.rows, xKey)) ? [{ v: medianOf(counties.rows, xKey), label: "provincia mediana" }] : [],
     onHover: (p) => link.hover(p ? rowsHighlight(counties, [p.row]) : null),
     onClick: (p) => counties.focus(p.row),
     onBrush: (set) => {
@@ -138,23 +140,23 @@ export function mount(ctx) {
       selInfo.innerHTML = sel.length ? selSummary(sel) : "";
     },
   });
-  aBody.insertAdjacentHTML("beforeend", rampLegend({ ramp: RAMPS.heat, domain: dDom, log: true, fmt: (v) => fmtShort("float", v), label: "People per km²" }));
+  aBody.insertAdjacentHTML("beforeend", rampLegend({ ramp: RAMPS.heat, domain: dDom, log: true, fmt: (v) => fmtShort("float", v), label: "Habitantes por km²" }));
   const selInfo = document.createElement("div");
   selInfo.className = "adv-brushinfo";
   aBody.appendChild(selInfo);
   function selSummary(sel) {
     const pop = sel.reduce((a, r) => a + (r.v.population || 0), 0);
     const top = [...sel].sort((a, b) => (b.v.population || 0) - (a.v.population || 0)).slice(0, 5);
-    return `<b>${int(sel.length)}</b> counties · ${count3(pop)} people (${pct(pop / n.population)} of the U.S.)<br><span class="sub">Largest: ${top.map((r) => `${esc(r.name)}, ${esc(r.sub)}`).join(" · ")}</span> ${frameBtn()}<button type="button" class="adv-mini" data-clear>Clear</button>`;
+    return `<b>${int(sel.length)}</b> provincias · ${count3(pop)} habitantes (${pct(pop / n.population)} de España)<br><span class="sub">Las mayores: ${top.map((r) => `${esc(r.name)}, ${esc(r.sub)}`).join(" · ")}</span> ${frameBtn()}<button type="button" class="adv-mini" data-clear>Quitar</button>`;
   }
   selInfo.addEventListener("click", (e) => { if (e.target.closest("[data-clear]")) { scatter.setSelected(null); link.base(null); selInfo.innerHTML = ""; } });
 
-  el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["acs_1yr", "pep_population", "acs_5yr", "census_gazetteer"], [
+  el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["acs_1yr", "eurostat_regional", "ine_censo"], [
     "El mapa de crecimiento colorea cada ciudad por su propio cambio; los hexágonos grises quedan fuera de ellas. Cambia el gráfico a Comunidades para colorear cada hexágono por su comunidad.",
     `El crecimiento compara el padrón de dos años (Eurostat LAU); los totales de población son ${esc(data.vintage)}.`,
-    `County figures are ${esc(data.countyVintage)} averages (five years pooled), so they lag the 1-year metro and state numbers.`,
-    "A county's dot shows its median age; the median of a group of counties is not the average of their medians.",
-    ...(data.countiesOffMap ? [`${int(data.countiesOffMap)} of the smallest counties are smaller than one hex, so selecting them outlines nothing on the map.`] : []),
+    `Los datos por provincia son: ${esc(data.countyVintage)}. Baleares y Canarias van por islas, como en Eurostat.`,
+    "Los nacidos en el extranjero salen del censo anual del INE, sumando los municipios de cada provincia o isla.",
+    ...(data.countiesOffMap ? [`${int(data.countiesOffMap)} de las provincias más pequeñas no llegan a un hexágono, así que al seleccionarlas no se marca nada en el mapa.`] : []),
   ]));
 
   return {

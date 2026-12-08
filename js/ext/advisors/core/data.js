@@ -12,6 +12,8 @@ const COUNTY_LENS = {
   density: "density", income: "income", home_value: "home", poverty: "poverty", median_age: "age", foreign_born: "foreign_born",
   bachelors: "bachelors", broadband: "broadband", commute: "commute", homeownership: "homeownership", uninsured: "uninsured",
   forest: "forest", developed: "developed",
+  // Spain's province lenses (lenses_es)
+  growth: "growth", unemployment: "unemployment", gdp_pc: "gdp_per_capita", rent: "rent",
   // county lenses: Religion Census, CDC PLACES wellbeing (id amenities), FEMA disasters, ACS veterans
   faith: "faith", faith_tradition: "faith_tradition", amenities: "amenities", disasters: "disasters", veterans_pct: "veterans",
 };
@@ -87,16 +89,16 @@ export function buildData(app) {
     const approx = APPROX.has(k);
     return F(k, f.label + (approx ? " ≈" : ""), f.format, {
       unit: f.unit, higher_is: f.higher_is, source: f.source || "acs_5yr", group: groupOf(k), lens: COUNTY_LENS[k],
-      description: k === "density" ? `Residents ÷ land area, summed over member counties (${countyVintage}).`
-        : `${f.description} Rolled up from counties as a population-weighted mean${approx ? " (an approximation: not the area's own figure)" : ""}${f.source === "acs_5yr" || !f.source ? ` (${countyVintage})` : ""}.`,
+      description: k === "density" ? `Habitantes ÷ superficie, sumando sus provincias (${countyVintage}).`
+        : `${f.description} Media de sus provincias ponderada por población${approx ? " (una aproximación: no es el dato propio de la zona)" : ""}.`,
       derived: true,
     });
   }), ...SUMS.flatMap(([n, p]) => {
     const fn = counties.fields.find((x) => x.key === n), fp = counties.fields.find((x) => x.key === p);
     if (!fn || !fp) return [];
     return [
-      F(n, fn.label, fn.format, { unit: fn.unit, source: fn.source, group: groupOf(n), description: `${fn.description} Summed over member counties (${countyVintage}).`, derived: true }),
-      F(p, fp.label, fp.format, { unit: fp.unit, source: fp.source, group: groupOf(p), lens: COUNTY_LENS[p], description: `${fp.description} Summed counts over member counties ÷ their summed base populations (${countyVintage}).`, derived: true }),
+      F(n, fn.label, fn.format, { unit: fn.unit, source: fn.source, group: groupOf(n), description: `${fn.description} Suma de sus provincias (${countyVintage}).`, derived: true }),
+      F(p, fp.label, fp.format, { unit: fp.unit, source: fp.source, group: groupOf(p), lens: COUNTY_LENS[p], description: `${fp.description} Suma de sus provincias ÷ la suma de sus poblaciones de referencia (${countyVintage}).`, derived: true }),
     ];
   })].filter(Boolean) : [];
 
@@ -244,9 +246,9 @@ export function buildData(app) {
     // Counties smaller than a hex own no cell: counties.json `cell` (the hex nearest the county's centre) stands in.
     const cellsOfRow = (r) => countyCells.get(r.ref) || (Number.isInteger(r.v.cell) ? [r.v.cell] : []);
     const fields = counties.fields.filter((f) => f.key !== "cbsa" && f.key !== "geoid" && f.key !== "cell").map((f) => ({
-      ...F(f.key, f.key === "name" ? "County" : f.label, f.format, { unit: f.unit, higher_is: f.higher_is, source: f.source, description: f.description, lens: COUNTY_LENS[f.key], group: groupOf(f.key) }),
+      ...F(f.key, f.key === "name" ? "Provincia" : f.label, f.format, { unit: f.unit, higher_is: f.higher_is, source: f.source, description: f.description, lens: COUNTY_LENS[f.key], group: groupOf(f.key) }),
     }));
-    fields.splice(2, 0, F("metro", "Metro", "text", { group: "Name", description: "The metro or micro area the county belongs to (OMB), if it is on the map." }));
+    if (countyRows.some((r) => r.v.cbsa)) fields.splice(2, 0, F("metro", "Ciudad", "text", { group: "Nombre", description: "La ciudad a la que pertenece, si está en el mapa." }));
     counties_ = makeLevel({
       id: "counties", label: "Provincias", noun: "provincia",
       rows: countyRows, fields,
@@ -290,16 +292,17 @@ export function shortCounty(name) {
 
 function groupOf(k) {
   if (["population", "density", "median_age", "foreign_born", "growth"].includes(k)) return "Población";
-  if (["income", "home_value", "poverty", "homeownership", "uninsured"].includes(k)) return "Prosperidad";
+  if (["income", "income_household", "rent", "home_value", "poverty", "homeownership", "uninsured", "unemployment"].includes(k)) return "Prosperidad";
+  if (["gdp", "gdp_pc", "employed"].includes(k)) return "Economía";
   if (["bachelors", "broadband"].includes(k)) return "Conocimiento";
-  if (["commute"].includes(k)) return "Daily life";
+  if (["commute"].includes(k)) return "Vida diaria";
   if (["forest", "crop", "pasture", "developed", "land_km2"].includes(k)) return "Territorio";
   if (["name", "state", "metro"].includes(k)) return "Nombre";
-  if (["faith", "faith_tradition"].includes(k)) return "Faith";
-  if (["amenities", "mhlth", "loneliness"].includes(k)) return "Wellbeing";
-  if (["disasters"].includes(k)) return "Hazards";
-  if (["veterans", "veterans_pct", "armed_forces", "armed_forces_pct"].includes(k)) return "Military";
-  return "Other";
+  if (["faith", "faith_tradition"].includes(k)) return "Religión";
+  if (["amenities", "mhlth", "loneliness"].includes(k)) return "Bienestar";
+  if (["disasters"].includes(k)) return "Catástrofes";
+  if (["veterans", "veterans_pct", "armed_forces", "armed_forces_pct"].includes(k)) return "Defensa";
+  return "Otros";
 }
 
 function makeLevel(def) {

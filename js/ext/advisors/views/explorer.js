@@ -11,7 +11,7 @@ import { rowsHighlight, extendData } from "../core/data.js";
 const DEFAULT_COLS = {
   states: ["population", "growth", "gdp_pc", "median_income", "unemployment"],
   metros: ["states", "population", "growth", "gdp_pc", "median_income"],
-  counties: ["state", "population", "density", "income", "poverty"],
+  counties: ["state", "population", "density", "income", "unemployment"],
 };
 const DEFAULT_XY = {
   states: { x: "median_income", y: "growth", s: "population", c: "unemployment" },
@@ -24,14 +24,14 @@ const SHORT = {
   affordability: "Vivienda ÷ renta", rent_burden: "Alquiler ÷ renta", homeownership: "Propie&shy;tarios", land_km2: "Superficie",
   energy_mw: "Potencia", foreign_born: "Nacidos fuera", median_age: "Edad mediana", uninsured: "Sin seguro", broadband: "Banda ancha",
   // county lenses, military, industry districts, citizens
-  faith_tradition: "Largest tradition", amenities: "Amen&shy;ities", mhlth: "Mental distress", loneliness: "Lone&shy;liness", disasters: "Disas&shy;ters",
-  veterans_pct: "Veterans share", armed_forces: "Armed forces", armed_forces_pct: "Armed forces share", mil_active: "Active duty",
-  mil_guard_reserve: "Guard & Reserve", mil_civilian: "DoD civilians", def_spending: "Defense $", def_per_resident: "Defense $ per resident",
-  def_pct_gdp: "Defense % of GDP", installations: "Instal&shy;lations", encampment: "Garrison", city_type: "City type", n_districts: "Districts (n)",
-  qcew_jobs: "Jobs (QCEW)", qcew_pay: "Pay (QCEW)", top_industry: "Top industry", top_lq: "Top LQ", cz_median_age: "Median age (1-yr)",
-  cz_degree: "Degree (1-yr)", cz_specialist: "Top citizen", cz_drove_alone: "Drive alone", cz_transit: "Transit", cz_home: "Work from home",
+  faith_tradition: "Tradición mayor", amenities: "Servi&shy;cios", mhlth: "Malestar mental", loneliness: "Soledad", disasters: "Catás&shy;trofes",
+  veterans_pct: "Veteranos", armed_forces: "Fuerzas armadas", armed_forces_pct: "% fuerzas armadas", mil_active: "En activo",
+  mil_guard_reserve: "Guardia y reserva", mil_civilian: "Civiles de defensa", def_spending: "Gasto en defensa", def_per_resident: "Defensa por habitante",
+  def_pct_gdp: "Defensa % del PIB", installations: "Instala&shy;ciones", encampment: "Plaza militar", city_type: "Tipo de ciudad", n_districts: "Distritos (n)",
+  qcew_jobs: "Empleos", qcew_pay: "Salario", top_industry: "Rama principal", top_lq: "Mayor CL", cz_median_age: "Edad mediana",
+  cz_degree: "Universitarios", cz_specialist: "Ciudadano destacado", cz_drove_alone: "Coche solo", cz_transit: "Transporte público", cz_home: "Teletrabajo",
 };
-const OPS = { num: [">", "≥", "<", "≤", "="], text: ["=", "contains", "≠"] };
+const OPS = { num: [">", "≥", "<", "≤", "="], text: ["=", "contiene", "≠"] };
 
 // Remember the explorer's setup per viewer (a convenience; the page works without it).
 const STORE = "advisors.explorer.v1";
@@ -139,7 +139,7 @@ export async function mount(ctx) {
         const s = String(v ?? "").toLowerCase(), t = String(f.value).toLowerCase();
         if (f.op === "=" && s !== t) return false;
         if (f.op === "≠" && s === t) return false;
-        if (f.op === "contains" && !s.includes(t)) return false;
+        if (f.op === "contiene" && !s.includes(t)) return false;
       }
     }
     return true;
@@ -183,7 +183,7 @@ export async function mount(ctx) {
     const syncOps = () => {
       const f = L().field(fsel.value);
       ops.innerHTML = (numeric(f) ? OPS.num : OPS.text).map((o) => `<option>${esc(o)}</option>`).join("");
-      valIn.placeholder = numeric(f) ? (f.format === "pct" || f.format === "signed" ? "e.g. 25%" : f.format === "usd" || f.format === "money" ? "e.g. 80K" : "e.g. 1M") : st.level === "counties" ? "e.g. TX" : "text";
+      valIn.placeholder = numeric(f) ? (f.format === "pct" || f.format === "signed" ? "p. ej. 25%" : f.format === "usd" || f.format === "money" ? "p. ej. 80K" : "p. ej. 1M") : st.level === "counties" ? "p. ej. AN" : "texto";
     };
     fsel.select.addEventListener("change", syncOps);
     syncOps();
@@ -352,11 +352,11 @@ export async function mount(ctx) {
     if (!lensFields.length) lensRow.innerHTML = `<span class="adv-note">No hay lente para estas columnas: pasa el ratón o selecciona para ver los lugares en el mapa.</span>`;
     fieldInfo.innerHTML = [fx, fy, fs, fc].filter((f, i, a) => f && a.indexOf(f) === i).map((f) => `<p><b>${esc(f.label)}</b>${f.unit ? ` <span class="sub">${esc(f.unit)}</span>` : ""}: ${esc(f.description || "")}</p>`).join("");
     const srcIds = [fx, fy, fs, fc].filter(Boolean).map((f) => f.source).filter(Boolean);
-    srcEl.innerHTML = sourcesHtml(data, [...srcIds, st.level === "counties" ? "acs_5yr" : "acs_1yr"], [
+    srcEl.innerHTML = sourcesHtml(data, [...srcIds, st.level === "counties" ? "eurostat_regional" : "acs_1yr"], [
       "Las columnas marcadas con ≈ son medias ponderadas por población de valores provinciales: una buena guía, no la mediana real.",
       `Fuentes: ${esc(data.vintage)}. El PIB y el empleo de cada ciudad son los de su provincia (Eurostat) repartidos por población.`,
       "Canarias está en un recuadro: su posición en el mapa no es la real, pero sus datos sí.",
-      ...(st.level === "counties" && data.countiesOffMap ? [`${int(data.countiesOffMap)} small counties are smaller than one hex: they are in the table and chart but cannot be outlined on the map.`] : []),
+      ...(st.level === "counties" && data.countiesOffMap ? [`${int(data.countiesOffMap)} provincias no llegan a un hexágono: están en la tabla y el gráfico, pero no se pueden marcar en el mapa.`] : []),
     ]);
   }
 
