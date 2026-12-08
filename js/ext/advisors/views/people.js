@@ -1,6 +1,6 @@
 // People advisor: population, growth, density, age and immigration.
 import { esc, fin, colorScale, robustDomain, RAMPS } from "../core/util.js";
-import { pct, int, signedPct, count3, fmtShort, fmtValue } from "../core/fmt.js";
+import { pct, int, signedPct, count3, fmtShort, fmtValue, dec } from "../core/fmt.js";
 import { barList, histogram, rampLegend } from "../core/charts.js";
 import { createScatter } from "../core/scatter.js";
 import { section, tiles, segmented, mapPicker, frameBtn, sourcesHtml, topBy } from "../core/view.js";
@@ -126,7 +126,7 @@ export function mount(ctx) {
   const scatter = createScatter(aBody, {
     height: 310,
     points: counties.rows.map((r) => ({ key: r.key, x: r.v[xKey], y: r.v.foreign_born, s: r.v.population, c: r.v.density, label: r.name, sub: r.sub, row: r })),
-    x: hasAge ? { label: "Edad mediana", fmt: (v) => String(+v.toFixed(0)) } : { label: "Crecimiento", fmt: (v) => signedPct(v, 1) },
+    x: hasAge ? { label: "Edad mediana", fmt: (v) => dec(v, 0) } : { label: "Crecimiento", fmt: (v) => signedPct(v, 1) },
     y: { label: "Nacidos en el extranjero", fmt: (v) => fmtShort("pct", v) },
     size: { label: "Población", fmt: count3, max: 14, min: 1.4 },
     color: (c) => dColor(c), colorLabel: "Densidad", colorFmt: (v) => `${fmtValue("float", v)} /km²`,

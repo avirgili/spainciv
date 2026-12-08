@@ -1,6 +1,6 @@
 // Lens dock: a quick row (Terrain + the 3 most recent lenses), a grouped lens picker, and a rich legend with a
 // histogram of hex values whose ramp can be hovered or dragged to highlight a band of values on the map.
-import { CURRENCY, compact, esc } from "../format.js";
+import { compact, dec, esc, withCurrency } from "../format.js";
 import { lensScale } from "../world.js";
 import { rampColor, parseHex } from "../color.js";
 import { icon, glyph } from "./icon.js";
@@ -10,21 +10,21 @@ export { glyph };
 // Whole numbers read as integers, but a real fractional value under 10 keeps 1–2 significant digits so a sparse
 // cell (0.34 people/km²) never shows as "0".
 const intish = (v) =>
-  Number.isInteger(v) || Math.abs(v) >= 10 ? compact(v) : Math.abs(v) < 1 ? String(+v.toPrecision(1)) : v.toFixed(1);
+  Number.isInteger(v) || Math.abs(v) >= 10 ? compact(v) : Math.abs(v) < 1 ? String(+v.toPrecision(1)).replace(".", ",") : dec(v, 1);
 
 export function formatLensValue(lens, v) {
   if (v == null || !Number.isFinite(v)) return "sin datos";
   switch (lens.format) {
     case "category": return lens.categories?.[Math.round(v)]?.name ?? "sin datos";
-    case "usd": return CURRENCY + compact(v);
-    case "pct": return (v * 100).toFixed(v < 0.1 ? 1 : 0) + "%";
+    case "usd": return withCurrency(compact(v));
+    case "pct": return dec(v * 100, v < 0.1 ? 1 : 0) + " %";
     case "int": return intish(v) + (lens.unit?.startsWith("people") ? " /km²" : lens.unit ? " " + lens.unit : "");
-    case "minutes": return v.toFixed(0) + " min";
-    case "years": return v.toFixed(1) + " yrs";
-    case "float": return (v < 10 ? v.toFixed(1) : compact(v)) + (lens.unit ? " " + lens.unit : "");
+    case "minutes": return dec(v, 0) + " min";
+    case "years": return dec(v, 1) + " años";
+    case "float": return (v < 10 ? dec(v, 1) : compact(v)) + (lens.unit ? " " + lens.unit : "");
   }
-  if (lens.unit?.includes("$")) return CURRENCY + compact(v);
-  return (v < 10 ? v.toFixed(1) : compact(v)) + (lens.unit?.startsWith("people") ? " /km²" : "");
+  if (lens.unit?.includes("$")) return withCurrency(compact(v));
+  return (v < 10 ? dec(v, 1) : compact(v)) + (lens.unit?.startsWith("people") ? " /km²" : "");
 }
 
 // A legend tick: the number alone (a long unit such as "adherents per 100 residents" is printed once on the legend's

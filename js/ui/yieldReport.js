@@ -3,7 +3,7 @@
 //
 // The first half is pure data (statDefs, buildReport): plain objects from nation.json, states.json, cities.json and
 // lenses.json, no DOM, so it is easy to check from the console (`window.__app.reports`). The second half renders.
-import { compact, dollars, esc, int, money, pct } from "../format.js";
+import { compact, dec, dollars, esc, int, money, pct, UNITS } from "../format.js";
 import { hasIcon } from "../icons.js";
 import { icon, glyph } from "./icon.js";
 import { DISTRICT_ICON } from "./infoPanel.js";
@@ -30,17 +30,17 @@ const advisorApp = () => (typeof window !== "undefined" && window.__app?.hasMode
 
 const fin = Number.isFinite;
 const ratio = (a, b) => (fin(a) && fin(b) && b > 0 ? a / b : null);
-export const signedPct = (g, d = 1) => (fin(g) ? `${g >= 0 ? "+" : "−"}${Math.abs(g * 100).toFixed(d)}%` : "–");
+export const signedPct = (g, d = 1) => (fin(g) ? `${g >= 0 ? "+" : "−"}${dec(Math.abs(g * 100), d)} %` : "–");
 
-// Counts to three significant figures (leaderboards: 1.12M vs 1.11M rather than 1.1M twice).
+// Counts to three significant figures (leaderboards: 1,12 M vs 1,11 M rather than 1,1 M twice).
 export function count3(n) {
   if (!fin(n)) return "–";
   const a = Math.abs(n);
-  const sig = (d, unit) => (n / d).toFixed(a / d >= 100 ? 0 : a / d >= 10 ? 1 : 2) + unit;
-  if (a >= 1e12) return sig(1e12, "T");
-  if (a >= 1e9) return sig(1e9, "B");
-  if (a >= 1e6) return sig(1e6, "M");
-  if (a >= 1e4) return sig(1e3, "K");
+  const sig = ([d, unit]) => dec(n / d, a / d >= 100 ? 0 : a / d >= 10 ? 1 : 2) + unit;
+  if (a >= 1e12) return sig(UNITS[0]);
+  if (a >= 1e9) return sig(UNITS[1]);
+  if (a >= 1e6) return sig(UNITS[2]);
+  if (a >= 1e4) return sig(UNITS[3]);
   return int(n);
 }
 
@@ -291,8 +291,8 @@ function reportJobs(rep, def, nation, n, st, metros) {
     const s = ratio(y(o), o.employed);
     return s != null ? `${pct(s)} of jobs` : "";
   };
-  const fmtLq = (v) => `×${v.toFixed(2)}`;
-  const exactLq = (v) => `×${v.toFixed(3)}`;
+  const fmtLq = (v) => `×${dec(v, 2)}`;
+  const exactLq = (v) => `×${dec(v, 3)}`;
   rep.boards.modes = [
     { id: "abs", label: "Más trabajadores", states: rank(st, y), metros: rank(metros, y) },
     {

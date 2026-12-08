@@ -1,5 +1,5 @@
 // Shared building blocks for the city and state panels (both render into #city-panel).
-import { compact, dollars, esc, int, money, pct, yieldValue } from "../format.js";
+import { compact, dec, dollars, esc, int, money, pct, yieldValue } from "../format.js";
 import { icon, glyph } from "./icon.js";
 
 // Industry → a "district" glyph: SVG icons i-<key> from icons.js; these emoji are only the fallback.
@@ -66,9 +66,9 @@ export function industries(o, nation, limit = 0) {
       const share = v / total;
       const nShare = (n.jobs?.[k] || 0) / nTotal;
       const lq = nShare > 0 ? share / nShare : 1;
-      const tip = `Su parte del empleo es ${lq.toFixed(1)}× la de España`;
-      const badge = lq >= 1.3 ? `<span class="lq hi" title="${tip}">×${lq.toFixed(1)}</span>`
-        : lq <= 0.6 ? `<span class="lq lo" title="${tip}">×${lq.toFixed(1)}</span>` : "";
+      const tip = `Su parte del empleo es ${dec(lq, 1)}× la de España`;
+      const badge = lq >= 1.3 ? `<span class="lq hi" title="${tip}">×${dec(lq, 1)}</span>`
+        : lq <= 0.6 ? `<span class="lq lo" title="${tip}">×${dec(lq, 1)}</span>` : "";
       return `<div class="ind"><span aria-hidden="true">${icon(`i-${k}`, DISTRICT_ICON[k] || "•")}</span>
         <span>${esc(nation.industries?.[k] || k)}${badge}</span><span class="n">${compact(v)} · ${pct(share, 0)}</span>
         <div class="bar"><i style="width:${(share / maxShare) * 100}%;background:${lq >= 1.3 ? "#9fd76a" : "#c9a45c"}"></i></div></div>`;
@@ -87,12 +87,12 @@ export const gdpRow = (o) =>
 export function growthSpan(o, n = null) {
   if (!Number.isFinite(o?.growth)) return "";
   const yrs = Array.isArray(o.growth_years) && o.growth_years.length === 2 ? o.growth_years : null;
-  const p = (g) => `${g >= 0 ? "+" : "−"}${Math.abs(g * 100).toFixed(1)}%`;
+  const p = (g) => `${g >= 0 ? "+" : "−"}${dec(Math.abs(g * 100), 1)} %`;
   const period = yrs ? `${yrs[0]}–${yrs[1]}` : "los últimos años";
   const us = Number.isFinite(n?.growth) ? ` (España ${p(n.growth)})` : "";
   const tip = `Cambio de población ${period} (padrón): ${p(o.growth)}${us}`;
   const cls = o.growth >= 0 ? "good" : "bad";
-  return ` · <span class="growth ${cls}" title="${esc(tip)}">${o.growth >= 0 ? "▲" : "▼"} ${Math.abs(o.growth * 100).toFixed(1)}%${
+  return ` · <span class="growth ${cls}" title="${esc(tip)}">${o.growth >= 0 ? "▲" : "▼"} ${dec(Math.abs(o.growth * 100), 1)} %${
     yrs ? ` <span class="since">desde ${yrs[0]}</span>` : ""}</span>`;
 }
 

@@ -4,6 +4,7 @@
 // city's own (see drawMarks). Share images get both (snapshot: true).
 import { drawIcon, hasIcon } from "../../icons.js";
 import { compact } from "./fmt.js";
+import { dec } from "../../format.js";
 import { css } from "../../color.js";
 import { LAND, resourceValue } from "./model.js";
 
@@ -187,7 +188,7 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
       let txt = "", tw = 0;
       if (label) {
         ctx.font = `600 ${Math.round(Math.min(11, Math.max(9, r * 0.32)))}px ${SANS}`;
-        txt = `${clip(d.short || "", 18)}${d.lq != null ? ` ×${d.lq.toFixed(1)}` : ""}`;
+        txt = `${clip(d.short || "", 18)}${d.lq != null ? ` ×${dec(d.lq, 1)}` : ""}`;
         tw = ctx.measureText(txt).width + 10;
       }
       const rect = label
@@ -245,7 +246,7 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
     const plaqueRects = plaques.map(([d, sx, sy, r, label]) => {
       if (!label) return { x: sx - r, y: sy - r, w: 2 * r, h: 2 * r };
       ctx.font = `600 ${Math.round(Math.min(11, Math.max(9, r * 0.32)))}px ${SANS}`;
-      const tw = ctx.measureText(`${clip(d.short || "", 18)}${d.lq != null ? ` ×${d.lq.toFixed(1)}` : ""}`).width + 10;
+      const tw = ctx.measureText(`${clip(d.short || "", 18)}${d.lq != null ? ` ×${dec(d.lq, 1)}` : ""}`).width + 10;
       return { x: Math.min(sx - r, sx - tw / 2), y: sy - r, w: Math.max(2 * r, tw), h: r * 0.98 + 7 + r };
     });
 

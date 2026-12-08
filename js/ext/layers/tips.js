@@ -1,7 +1,7 @@
 // Hover tooltips for the map-art layers (HTML strings; every data value is escaped). Each says where the number comes
 // from and the caveat that matters for it (FAF values are model estimates; bases have no published headcount; the
 // trade arc is a drawing aid; curated landmarks are an editorial pick).
-import { CURRENCY, esc, compact, int, pct } from "../../format.js";
+import { dec, esc, compact, int, pct, withCurrency } from "../../format.js";
 import { FORT_KINDS, fortKind, WONDER_KINDS } from "../../render/art/sites.js";
 import { MODE_STYLE } from "../../render/art/improvements.js";
 
@@ -12,10 +12,10 @@ const sign = (x) => (x > 0 ? "+" : x < 0 ? "−" : "±");
 function usd(n) {
   if (n == null || !Number.isFinite(n)) return "–";
   const a = Math.abs(n);
-  if (a >= 1e12) return `${CURRENCY}${(n / 1e12).toFixed(2)} trillion`;
-  if (a >= 1e9) return `${CURRENCY}${(n / 1e9).toFixed(a >= 1e10 ? 1 : 2)} billion`;
-  if (a >= 1e6) return `${CURRENCY}${(n / 1e6).toFixed(1)} million`;
-  return `${CURRENCY}${int(n)}`;
+  if (a >= 1e12) return withCurrency(`${dec(n / 1e12, 2)} billones`);
+  if (a >= 1e9) return withCurrency(`${dec(n / 1e9, a >= 1e10 ? 1 : 2)} mil millones`);
+  if (a >= 1e6) return withCurrency(`${dec(n / 1e6, 1)} millones`);
+  return withCurrency(int(n));
 }
 
 const HUB_NAME = { L: "Gran aeropuerto", M: "Aeropuerto mediano", S: "Aeropuerto pequeño", N: "Aeropuerto regional" };
@@ -25,11 +25,11 @@ export const tips = {
   port(p, m) {
     const yr = p.year ?? "";
     const lines = [
-      `<b>${esc(p.name)}</b> ${muted(`${esc(PORT_TYPE[p.type] || "Port")}, ${esc(p.state || "")}`)}`,
+      `<b>${esc(p.name)}</b> ${muted(`${esc(PORT_TYPE[p.type] || "Puerto")}, ${esc(p.state || "")}`)}`,
       `#${esc(p.rank)} por toneladas · <b>${num(p.tons)}</b> t de mercancías (${esc(yr)})`,
     ];
-    if (p.foreign != null || p.domestic != null) lines.push(`Foreign ${num(p.foreign)} · domestic ${num(p.domestic)}`);
-    if (p.imports != null || p.exports != null) lines.push(`Imports ${num(p.imports)} · exports ${num(p.exports)}`);
+    if (p.foreign != null || p.domestic != null) lines.push(`Exterior ${num(p.foreign)} · nacional ${num(p.domestic)}`);
+    if (p.imports != null || p.exports != null) lines.push(`Entradas ${num(p.imports)} · salidas ${num(p.exports)}`);
     lines.push(muted("Eurostat: peso bruto de las mercancías cargadas y descargadas. Dibujado en la localidad del puerto."));
     return lines.join("<br>");
   },
@@ -40,11 +40,11 @@ export const tips = {
       let ch = "";
       if (a.enplanements_prev > 0) {
         const r = a.enplanements / a.enplanements_prev - 1;
-        ch = ` (${sign(r)}${Math.abs(r * 100).toFixed(1)}% sobre ${a.year - 1})`;
+        ch = ` (${sign(r)}${dec(Math.abs(r * 100), 1)} % sobre ${a.year - 1})`;
       }
       lines.push(`<b>${num(a.enplanements)}</b> pasajeros en ${esc(a.year)}${ch}`);
     }
-    if (a.cargo_lbs != null) lines.push(`All-cargo landed weight ${num(a.cargo_lbs)} lb`);
+    if (a.cargo_lbs != null) lines.push(`Carga aterrizada ${num(a.cargo_lbs)} lb`);
     lines.push(muted("Eurostat: pasajeros transportados, llegadas más salidas."));
     return lines.join("<br>");
   },
@@ -58,7 +58,7 @@ export const tips = {
     ];
     if (f.joint) lines.push("Uso conjunto con Estados Unidos (Convenio de 1988)");
     if (f.parts?.length) lines.push(`Incluye ${f.parts.length === 1 ? esc(f.parts[0]) : `${f.parts.length} zonas con nombre propio`}`);
-    if (f.area_km2 != null) lines.push(`Superficie: ${f.area_km2 >= 10 ? int(f.area_km2) : f.area_km2.toFixed(1).replace(".", ",")} km²`);
+    if (f.area_km2 != null) lines.push(`Superficie: ${f.area_km2 >= 10 ? int(f.area_km2) : f.area_km2 < 0.05 ? "< 0,1" : dec(f.area_km2, 1)} km²`);
     lines.push(muted("OpenStreetMap. Su tamaño en el mapa sigue a su superficie: no se publican efectivos por base."));
     return lines.join("<br>");
   },

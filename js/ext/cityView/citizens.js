@@ -7,7 +7,7 @@
 // with the same largest-remainder method), a caption ("cada figura ≈ 72K ocupados"), a read-out line that a hovered
 // or focused figure fills ("1 de cada 7 ocupados de Madrid es directivo o gerente (España: 1 de cada 27)"), and a
 // thin bar with Spain's mix for comparison. A row INE did not publish for the city is said so, never drawn as zeros.
-import { esc, pct } from "../../format.js";
+import { dec, esc, pct } from "../../format.js";
 import { compact } from "./fmt.js";
 import { CATEGORY_COLOR, figureCanvas, loadPainter } from "./figures.js";
 
@@ -149,7 +149,7 @@ export function citizensHtml(m, data) {
   const great = top && topRow ? `<div class="cv-great" style="--fc:${esc(CATEGORY_COLOR[top.row]?.[top.key] || "#c9a45c")}">
       <span class="cv-great-fig" data-great="${esc(top.row)}|${esc(top.key)}" aria-hidden="true"></span>
       <div><small>Ciudadanos destacados</small><b>${esc(label[top.row]?.[top.key] || top.key)}</b>
-      <span>${pct(top.share, 1)} aquí frente al ${pct(top.national, 1)} en España (${esc(topRow.title.toLowerCase())}): ${top.ratio.toFixed(1)}× el peso nacional.</span></div></div>` : "";
+      <span>${pct(top.share, 1)} aquí frente al ${pct(top.national, 1)} en España (${esc(topRow.title.toLowerCase())}): ${dec(top.ratio, 1)}× el peso nacional.</span></div></div>` : "";
 
   const rows = ROWS.map((rd) => {
     const row = row0[rd.id];
@@ -175,7 +175,7 @@ export function citizensHtml(m, data) {
     const legend = keys.map((k) => {
       const sh = row.shares?.[k], us = nat[rd.id]?.shares?.[k];
       const sp = specs.get(`${rd.id}|${k}`);
-      const chev = sp ? `<em class="${sp.ratio >= 1 ? "up" : "down"}" title="${sp.ratio.toFixed(1)}× el peso en España">${sp.ratio >= 1 ? "▲" : "▼"}</em>` : "";
+      const chev = sp ? `<em class="${sp.ratio >= 1 ? "up" : "down"}" title="${dec(sp.ratio, 1)}× el peso en España">${sp.ratio >= 1 ? "▲" : "▼"}</em>` : "";
       return `<span class="cv-cz-k${figs[k] ? "" : " zero"}" data-k="${esc(k)}" title="${esc(label[rd.id]?.[k] || k)}: ${sh != null ? pct(sh, 1) : "–"}${us != null ? ` (España ${pct(us, 1)})` : ""}${figs[k] ? "" : ". No llega a una figura."}"><i style="background:${esc(CATEGORY_COLOR[rd.id]?.[k] || "#888")}"></i>${esc(SHORT[rd.id]?.[k] || k)} <small>${sh != null ? pct(sh, 0) : "–"}</small>${chev}</span>`;
     }).join("");
     // Spain's comparison bar (shares), aligned with the figures' order.
@@ -185,7 +185,7 @@ export function citizensHtml(m, data) {
     }).join("")}</div></div>` : "";
     const yr = data.years?.[rd.id];
     const cap = `Cada figura ≈ ${compact(per)} ${rd.noun[1]} · ${compact(row.total)} en total${yr ? ` · ${yr}` : ""}${rd.n && !row.figures ? " · redondeado aquí" : ""}`;
-    const extra = rd.id === "age" && med != null ? ` · edad mediana ${med.toFixed(1)}${esMed != null ? ` (España ${esMed.toFixed(1)})` : ""}` : "";
+    const extra = rd.id === "age" && med != null ? ` · edad mediana ${dec(med, 1)}${esMed != null ? ` (España ${dec(esMed, 1)})` : ""}` : "";
     return `<div class="cv-cz-row" data-row="${rd.id}" style="--n:${n}">${head}
       <div class="cv-figs" role="group" aria-label="${esc(rd.title)}: ${keys.filter((k) => figs[k]).map((k) => `${figs[k]} de ${n} ${SHORT[rd.id]?.[k] || k}`).join(", ")}">${cells.join("")}</div>
       ${usBar}

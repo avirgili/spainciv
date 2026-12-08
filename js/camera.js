@@ -101,6 +101,19 @@ export class Camera {
     this.flight = null;
   }
 
+  /** Where the eased zoom will come to rest ({x, y, scale}), or null when none is running. */
+  zoomRest() {
+    const z = this.zoomTarget;
+    if (!z) return null;
+    const [wx, wy] = this.toWorld(z.sx, z.sy);
+    const s = z.scale;
+    return {
+      x: Math.min(this.worldW, Math.max(0, wx - (z.sx - this.w / 2) / s)),
+      y: Math.min(this.worldH, Math.max(0, wy - (z.sy - this.h / 2) / s)),
+      scale: s,
+    };
+  }
+
   get moving() {
     return !!(this.zoomTarget || this.flight || this.pan.x || this.pan.y);
   }

@@ -1,6 +1,6 @@
 // Prosperity & Housing advisor: income vs home values, poverty, rents and unemployment.
 import { esc, fin, colorScale, RAMPS } from "../core/util.js";
-import { money, dollars, pct, int, count3, fmtShort } from "../core/fmt.js";
+import { money, dollars, pct, int, count3, fmtShort, dec } from "../core/fmt.js";
 import { barList, histogram, rampLegend } from "../core/charts.js";
 import { createTable } from "../core/table.js";
 import { createScatter } from "../core/scatter.js";
@@ -17,7 +17,7 @@ export function mount(ctx) {
 
   el.insertAdjacentHTML("beforeend", tiles([
     { label: "Renta media", value: dollars(n.median_income), sub: "por hogar" },
-    { label: "Vivienda de 90 m²", value: money(n.home_value), sub: `${(n.home_value / n.median_income).toFixed(1)}× la renta · alquiler ${dollars(n.median_rent)}/mes` },
+    { label: "Vivienda de 90 m²", value: money(n.home_value), sub: `${dec(n.home_value / n.median_income, 1)}× la renta · alquiler ${dollars(n.median_rent)}/mes` },
     { label: "Paro", value: pct(n.unemployment), sub: "EPA, media de 4 trimestres" },
   ]));
 
@@ -43,7 +43,7 @@ export function mount(ctx) {
     y: { label: "Valor de la vivienda", fmt: money, log: true },
     size: { label: "Población", fmt: count3, max: 14, min: 1.4 },
     refLines: [{ k: 3, label: "3×" }, { k: 5, label: "5×" }, { k: 8, label: "8×" }],
-    color: (c) => ratioColor(c), colorLabel: "Vivienda ÷ renta", colorFmt: (v) => `×${(+v).toFixed(1)}`,
+    color: (c) => ratioColor(c), colorLabel: "Vivienda ÷ renta", colorFmt: (v) => `×${dec(+v, 1)}`,
     onHover: (p) => { link.hover(p ? rowsHighlight(lv(), [p.row]) : null); affTable.setHot(p ? p.key : null, false); },
     onClick: (p) => lv().focus(p.row),
     onBrush: (set) => {
@@ -66,7 +66,7 @@ export function mount(ctx) {
       { key: "name", label: "Lugar", align: "l", value: (r) => r.name, html: (r) => `${esc(r.name)} <span class="sub">${esc(r.sub)}</span>` },
       { key: "inc", label: "Renta", value: inc, text: (r) => money(inc(r)) },
       { key: "home", label: "Vivienda", value: (r) => r.v.home_value, text: (r) => money(r.v.home_value) },
-      { key: "ratio", label: "Relación", value: (r) => ratioOf(r), html: (r) => fin(ratioOf(r)) ? `<span class="dot" style="background:${ratioColor(ratioOf(r))}"></span>×${ratioOf(r).toFixed(1)}` : "–" },
+      { key: "ratio", label: "Relación", value: (r) => ratioOf(r), html: (r) => fin(ratioOf(r)) ? `<span class="dot" style="background:${ratioColor(ratioOf(r))}"></span>×${dec(ratioOf(r), 1)}` : "–" },
     ],
     sort: { key: "ratio", dir: "desc" },
     onHover: (r) => { link.hover(r ? rowsHighlight(lv(), [r]) : null); scatter.setHot(r ? r.key : null); },

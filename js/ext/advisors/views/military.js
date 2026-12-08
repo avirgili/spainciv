@@ -21,7 +21,7 @@ const COMP_GROUPS = [
 const TIER_LABEL = { major: "Principal", base: "Base", site: "Emplazamiento" };
 const AREA_CAP = 150; // km²: circles stop growing here (San Gregorio is 337 km²)
 const STEEL_RAMP = ["#141b26", "#2a3a52", "#46627f", "#6f91ad", "#a9c3d6", "#eef4f8"];
-const km2 = (v) => (!fin(v) ? "–" : v >= 10 ? `${count3(v)} km²` : `${v.toFixed(1).replace(".", ",")} km²`);
+const km2 = (v) => (!fin(v) ? "–" : v >= 10 ? `${count3(v)} km²` : v < 0.05 ? "< 0,1 km²" : `${v.toFixed(1).replace(".", ",")} km²`);
 
 export async function mount(ctx) {
   const { app, data, el, link } = ctx;

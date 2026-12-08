@@ -1,6 +1,6 @@
 // Economy advisor: GDP by industry, metro GDP on the map, leaders, specialisation and growth vs output.
 import { esc, fin, ratio, colorScale, robustDomain, RAMPS } from "../core/util.js";
-import { money, dollars, pct, int, signedPct, count3, fmtShort } from "../core/fmt.js";
+import { money, dollars, pct, int, signedPct, count3, fmtShort, dec } from "../core/fmt.js";
 import { barList, rampLegend, sizeLegend } from "../core/charts.js";
 import { createTable } from "../core/table.js";
 import { createScatter } from "../core/scatter.js";
@@ -110,7 +110,7 @@ export function mount(ctx) {
     columns: [
       { key: "name", label: "Ciudad", align: "l", value: (r) => r.name, html: (r) => `${esc(r.name)} <span class="sub">${esc(r.sub)}</span>` },
       { key: "share", label: "Parte del empleo", value: (r) => ratio(r.ref.jobs?.[industry], r.ref.employed), text: (r) => pct(ratio(r.ref.jobs?.[industry], r.ref.employed)) },
-      { key: "lq", label: "LQ", value: (r) => lq(r), text: (r) => (fin(lq(r)) ? `×${lq(r).toFixed(2)}` : "–"), bar: { max: 1, color: "rgba(74,134,214,.4)" } },
+      { key: "lq", label: "CL", value: (r) => lq(r), text: (r) => (fin(lq(r)) ? `×${dec(lq(r), 2)}` : "–"), bar: { max: 1, color: "rgba(74,134,214,.4)" } },
       { key: "workers", label: "Trabajadores", value: (r) => r.ref.jobs?.[industry], text: (r) => count3(r.ref.jobs?.[industry]) },
     ],
     sort: { key: "lq", dir: "desc" },
@@ -166,14 +166,14 @@ export function mount(ctx) {
       const spec = colorBy === "lq" ? { type: "seq", domain: [Math.max(0.2, dom[0]), Math.max(1.5, dom[1])], log: true, ramp: RAMPS.seq } : { type: "seq", domain: dom, ramp: colorBy === "unemployment" ? RAMPS.heat : RAMPS.gold };
       const cs = colorScale(spec);
       color = (c) => cs(c);
-      const f = colorBy === "lq" ? (v) => `×${v.toFixed(1)}` : colorBy === "unemployment" ? (v) => pct(v) : money;
+      const f = colorBy === "lq" ? (v) => `×${dec(v, 1)}` : colorBy === "unemployment" ? (v) => pct(v) : money;
       legend = rampLegend({ ramp: spec.ramp, domain: spec.domain, fmt: f, log: spec.log, label: colorBy === "lq" ? `Especialización en ${short(nation.industries[industry]).toLowerCase()}` : colorBy === "unemployment" ? "Paro" : "Renta media por hogar" });
     }
     const labels = [...list].sort((a, b) => (b.v.population || 0) - (a.v.population || 0)).slice(0, 8).map((r) => r.key);
     scatter.update({
       points: list.filter((r) => fin(r.v.gdp_pc) && fin(r.v.growth)).map((r) => ({ key: r.key, x: r.v.gdp_pc, y: r.v.growth, s: r.v.population, c: cv(r), label: r.name, sub: r.sub, row: r })),
       color, labels, colorLabel: colorBy === "none" ? null : colorBy === "lq" ? "LQ" : colorBy === "unemployment" ? "Unemployment" : "Income",
-      colorFmt: colorBy === "lq" ? (v) => `×${(+v).toFixed(2)}` : colorBy === "unemployment" ? pct : dollars,
+      colorFmt: colorBy === "lq" ? (v) => `×${dec(+v, 2)}` : colorBy === "unemployment" ? pct : dollars,
     });
     legendEl.innerHTML = legend;
   }
@@ -189,7 +189,7 @@ export function mount(ctx) {
     specTable.setColumns([
       { key: "name", label: "Ciudad", align: "l", value: (r) => r.name, html: (r) => `${esc(r.name)} <span class="sub">${esc(r.sub)}</span>` },
       { key: "share", label: "Parte del empleo", value: (r) => ratio(r.ref.jobs?.[industry], r.ref.employed), text: (r) => pct(ratio(r.ref.jobs?.[industry], r.ref.employed)) },
-      { key: "lq", label: "LQ", value: (r) => lq(r), text: (r) => (fin(lq(r)) ? `×${lq(r).toFixed(2)}` : "–"), bar: { max: maxLq, color: "rgba(74,134,214,.45)" } },
+      { key: "lq", label: "CL", value: (r) => lq(r), text: (r) => (fin(lq(r)) ? `×${dec(lq(r), 2)}` : "–"), bar: { max: maxLq, color: "rgba(74,134,214,.45)" } },
       { key: "workers", label: "Trabajadores", value: (r) => r.ref.jobs?.[industry], text: (r) => count3(r.ref.jobs?.[industry]) },
     ], { key: "lq", dir: "desc" });
     specTable.setRows(list);
