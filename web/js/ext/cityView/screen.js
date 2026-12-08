@@ -2,7 +2,7 @@
 // Citizens (figure rows from citizens.json), Districts (districts.json + military.json), Economy, Workforce,
 // Resources and Compare. Plain HTML strings + inline SVG charts; render(el, model, handlers) fills `el`. The
 // citizens and districts files load on demand (h.loadData) and fill their sections when they arrive.
-import { CURRENCY, dollars, esc, int, pct } from "../../format.js";
+import { dec, dollars, esc, int, pct, withCurrency } from "../../format.js";
 import { compact, money, popShort, yieldValue } from "./fmt.js";
 import { icon, glyph } from "../../ui/icon.js";
 import { css } from "../../color.js";
@@ -21,7 +21,7 @@ const TABS = [
   ["compare", "Comparar", "layers"],
 ];
 
-const signed = (g, d = 1) => (g == null ? "–" : `${g >= 0 ? "+" : "−"}${Math.abs(g * 100).toFixed(d)}%`);
+const signed = (g, d = 1) => (g == null ? "–" : `${g >= 0 ? "+" : "−"}${dec(Math.abs(g * 100), d)} %`);
 const rankCache = new WeakMap();
 function countOf(cities, key) {
   let m = rankCache.get(cities);
@@ -39,9 +39,9 @@ function rankBadge(rank, of, label, tip) {
 
 function lqBadge(lq) {
   if (lq == null) return "";
-  const tip = `Cociente de localización: esta proporción es ${lq.toFixed(2)}× la de España`;
+  const tip = `Cociente de localización: esta proporción es ${dec(lq, 2)}× la de España`;
   const cls = lq >= 1.25 ? "hi" : lq <= 0.75 ? "lo" : "mid";
-  return `<span class="cv-lq ${cls}" title="${esc(tip)}">×${lq.toFixed(1)}</span>`;
+  return `<span class="cv-lq ${cls}" title="${esc(tip)}">×${dec(lq, 1)}</span>`;
 }
 
 function medallion(id, fallback, bg, size = 18) {
@@ -58,7 +58,7 @@ function header(m) {
     : `<span class="chip">${esc(s.abbr)}</span>`)).join("");
   const g = Number.isFinite(c.growth) ? c.growth : null;
   const yrs = Array.isArray(c.growth_years) ? c.growth_years : null;
-  const growth = g == null ? "" : `<span class="cv-growth ${g >= 0 ? "good" : "bad"}" title="Cambio de población ${yrs ? `${yrs[0]}–${yrs[1]}` : ""} (padrón, Eurostat LAU). España: ${signed(n.growth)}">${g >= 0 ? "▲" : "▼"} ${Math.abs(g * 100).toFixed(1)}%${yrs ? ` <small>desde ${yrs[0]}</small>` : ""}</span>`;
+  const growth = g == null ? "" : `<span class="cv-growth ${g >= 0 ? "good" : "bad"}" title="Cambio de población ${yrs ? `${yrs[0]}–${yrs[1]}` : ""} (padrón, Eurostat LAU). España: ${signed(n.growth)}">${g >= 0 ? "▲" : "▼"} ${dec(Math.abs(g * 100), 1)} %${yrs ? ` <small>desde ${yrs[0]}</small>` : ""}</span>`;
   const perCap = c.gdp != null && c.population ? c.gdp / c.population : null;
   const r = c.ranks || {};
   const N = (k) => countOf(cities, k);
@@ -267,7 +267,7 @@ function resources(m) {
   const mw = m.sites.filter((s) => s.type?.unit === "MW").reduce((a, s) => a + (s.item.value || 0), 0);
   const summary = m.sites.length
     ? `<p class="cv-lead">${m.sites.length} recurso${m.sites.length === 1 ? "" : "s"} en el mapa${
-      mw ? ` · ${mw >= 1000 ? `${(mw / 1000).toFixed(1)} GW` : `${Math.round(mw)} MW`} de potencia cartografiada` : ""}. Pulsa uno para ir hasta él.</p>`
+      mw ? ` · ${mw >= 1000 ? `${dec(mw / 1000, 1)} GW` : `${int(mw)} MW`} de potencia cartografiada` : ""}. Pulsa uno para ir hasta él.</p>`
     : `<p class="muted cv-note">No hay recursos cartografiados en esta ciudad.</p>`;
   return `
   <section class="cv-sec" id="cv-resources" data-sec="resources" aria-labelledby="cv-h-resources">
@@ -288,7 +288,7 @@ const COMPARE = {
   ],
   housing: [
     ["Valor vivienda", (c) => c.home_value, money],
-    ["Alquiler / mes", (c) => c.median_rent, (v) => (v == null ? "–" : CURRENCY + int(v))],
+    ["Alquiler / mes", (c) => c.median_rent, (v) => (v == null ? "–" : withCurrency(int(v)))],
     ["Esfuerzo alquiler", (c) => c.rent_burden, (v) => pct(v, 0)],
     ["Paro", (c) => c.unemployment, (v) => pct(v)],
   ],

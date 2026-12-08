@@ -668,7 +668,9 @@ def check(web_dir) -> list[tuple[str, str]]:
     for cid, c in (d.get("cities") or {}).items():
         if city_ids and cid not in city_ids:
             bad.append(f"city {cid}: not in cities.json")
-        if c.get("tier") not in ("garrison", "fortress") or not (_is_num(c.get("share")) and 0 <= c["share"] <= 1):
+        # share may be null where no headcount is published (Spain: garrison cities ranked by their bases alone)
+        share = c.get("share")
+        if c.get("tier") not in ("garrison", "fortress") or not (share is None or (_is_num(share) and 0 <= share <= 1)):
             bad.append(f"city {cid}: bad tier/share")
         if not all(x in ids for x in c.get("installations") or []):
             bad.append(f"city {cid}: unknown installation id")

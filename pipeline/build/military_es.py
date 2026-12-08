@@ -45,7 +45,7 @@ SKIP_KINDS = {"office", "sports_centre", "bunker", "checkpoint", "hospital", "ob
 SKIP_NAME = re.compile(
     r"guardia civil|casa[- ]cuartel|polic|ertzaintza|polizia|mossos|delegaci|navantia|centro europeo|aeroespacial|"
     r"inteligencia|museo|antig|ruina|castillo|castell|^bater|bater[ií]as? (de costa|do|militar|j\d)|^fuerte\b|"
-    r"fortí|^fortaleza|búnker|bunker|nido|"
+    r"fortí|^fortaleza|búnker|bunker|nido|airsof|paintball|"
     r"deportiv|social|residencia|club\b|hospital|prisi[oó]n|cementerio|vivienda|colegio|farmacia|economato|"
     r"yeguada|cría caballar|finca|cortijo|refugio|abandonad|^cuartel de la guardia",
     re.I)
@@ -88,6 +88,11 @@ def component_of(tags: dict) -> str:
     if kind == "airfield" or "air_force" in svc or AIR.search(name):
         return "air_force"
     return "army"
+
+
+def km2(area: float) -> float | None:
+    """Area to three significant figures (small sites stay above 0), or None when OSM gives no outline area."""
+    return float(f"{area:.3g}") if area > 0 else None
 
 
 def slug(text: str) -> str:
@@ -159,7 +164,7 @@ def build() -> None:
             sea_air = [c for c in g.get("part_comps", []) if c != "army"]
             if sea_air and len(sea_air) * 2 > len(g["part_comps"]):
                 comp = max(set(sea_air), key=sea_air.count)
-        area = round(g["area"], 2)
+        area = g["area"]
         curated = g["name"] in FLAGSHIPS
         tier = "major" if area >= MAJOR_KM2 or curated else "base" if area >= BASE_KM2 else "site"
         cells = None
@@ -174,17 +179,17 @@ def build() -> None:
             iid += "-2"
         seen_ids.add(iid)
         inst = {"id": iid, "name": g["name"].split(",")[0] if len(g["name"]) > 60 else g["name"], "component": comp, "joint": g["name"] in JOINT, "status": "act",
-                "tier": tier, "curated": curated, "area_km2": area, "cells": cells, "osm": g["osm"][0], **at,
+                "tier": tier, "curated": curated, "area_km2": km2(area), "cells": cells, "osm": g["osm"][0], **at,
                 "state_filed": at["state"]}
         if g.get("parts"):
             inst["parts"] = sorted(g["parts"])
         installations.append(inst)
         if area >= RANGE_KM2 and RANGE_NAME.search(g["name"]):
-            ranges.append({"id": iid, "name": inst["name"], "component": comp, "area_km2": area, "cells": cells,
+            ranges.append({"id": iid, "name": inst["name"], "component": comp, "area_km2": km2(area), "cells": cells,
                            "state": at["state"], "hex_state": at["state"], "installation": iid})
     missing += [f for f in FLAGSHIPS if f.lower() not in groups]
     order = {"major": 0, "base": 1, "site": 2}
-    installations.sort(key=lambda i: (order[i["tier"]], -i["area_km2"]))
+    installations.sort(key=lambda i: (order[i["tier"]], -(i["area_km2"] or 0)))
     ranges.sort(key=lambda r: -r["area_km2"])
 
     # --- garrison cities ---
@@ -207,7 +212,7 @@ def build() -> None:
         if pts < 4:
             continue
         sea = sum(4 if i["tier"] == "major" else 1 for i in lst if i["component"] in ("navy", "marines"))
-        lst.sort(key=lambda i: (order[i["tier"]], -i["area_km2"]))
+        lst.sort(key=lambda i: (order[i["tier"]], -(i["area_km2"] or 0)))
         garrisons[cid] = {"tier": "fortress" if pts >= 8 else "garrison", "armed_forces": None, "share": None,
                           "naval": sea * 2 > pts, "points": pts,
                           "installations": [i["id"] for i in lst[:8]], "installation_count": len(lst)}

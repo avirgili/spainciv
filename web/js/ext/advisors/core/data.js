@@ -7,6 +7,7 @@
 //   field = {key, label, format, unit, higher_is, source, description, lens?, group, derived?}
 import { fin, ratio } from "./util.js";
 import { frameBox } from "./frame.js";
+import { dec } from "../../../format.js";
 
 const COUNTY_LENS = {
   density: "density", income: "income", home_value: "home", poverty: "poverty", median_age: "age", foreign_born: "foreign_born",
@@ -502,7 +503,7 @@ function extendCitizens(data, cz) {
       for (const [row, key] of all) r.v[`cz_${row}_${key}`] = c?.[row]?.shares?.[key] ?? null;
       r.v.cz_university = c?.education?.university_plus ?? null;
       const sp = (c?.specialists || []).find((x) => x.ratio >= 1);
-      r.v.cz_specialist = sp ? `${label.get(`${sp.row}.${sp.key}`) || sp.key} ×${sp.ratio.toFixed(1)}` : null;
+      r.v.cz_specialist = sp ? `${label.get(`${sp.row}.${sp.key}`) || sp.key} ×${dec(sp.ratio, 1)}` : null;
     }
     return;
   }
@@ -525,7 +526,7 @@ function extendCitizens(data, cz) {
     r.v.cz_median_age = c?.age?.median ?? null;
     r.v.cz_degree = c?.education?.bachelors_plus ?? null;
     const sp = (c?.specialists || []).find((s) => s.ratio >= 1);
-    r.v.cz_specialist = sp ? `${label.get(`${sp.row}.${sp.key}`) || sp.key} ×${sp.ratio.toFixed(1)}${c.reliable === false ? " (micro: rough)" : ""}` : null;
+    r.v.cz_specialist = sp ? `${label.get(`${sp.row}.${sp.key}`) || sp.key} ×${dec(sp.ratio, 1)}${c.reliable === false ? " (muestra pequeña)" : ""}` : null;
   }
 }
 

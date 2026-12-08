@@ -1,5 +1,6 @@
 // City View data model: everything the city screen and its map layer show, derived from cities.json,
 // nation.json, lenses.json, world.json and resources.json. Pure functions over app.data / app.w (no DOM).
+import { dec, int } from "../../format.js";
 
 // Industry → short label, district colour (the medallion behind its icon) and icon id (icons.js i-<key>).
 export const INDUSTRY = {
@@ -229,7 +230,7 @@ export function resourceValue(item, type, compact) {
   const v = item.value;
   if (!Number.isFinite(v)) return "";
   const u = type?.unit || "";
-  if (u === "MW") return v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)} GW` : `${Math.round(v)} MW`;
+  if (u === "MW") return v >= 1000 ? `${dec(v / 1000, v >= 10000 ? 0 : 1)} GW` : `${int(v)} MW`;
   if (u === "employees") return `${compact(v)} workers`;
   if (/tons/.test(u)) return `${compact(v)} t/yr`;
   if (/km²/.test(u)) return `${compact(v)} km² play`;

@@ -128,10 +128,13 @@ async function main() {
 
   // lead: [-1|0|1, -1|0|1], the direction a pan ran off the cache; the new cache reaches further that way (and less
   // the other way, same size), so a steady pan re-renders less often.
-  function renderStatic(lead = null) {
+  // at: {x, y, scale} renders the view the camera is heading to instead of the current one (see draw()).
+  function renderStatic(lead = null, at = null) {
     const t0 = performance.now();
-    const s = cam.scale;
-    const v = cam.view();
+    const s = at ? at.scale : cam.scale;
+    const v = at
+      ? { x0: at.x - cam.w / 2 / s, y0: at.y - cam.h / 2 / s, x1: at.x + cam.w / 2 / s, y1: at.y + cam.h / 2 / s }
+      : cam.view();
     const m = CACHE_MARGIN / s;
     const ox = lead ? lead[0] * PAN_LEAD * m : 0, oy = lead ? lead[1] * PAN_LEAD * m : 0;
     const vp = {
@@ -151,6 +154,7 @@ async function main() {
     cache.hits = { resources: hitsOut.resources || [] };
     cache.vp = vp;
     cache.key = cacheKey();
+    cache.ahead = !!at;
     record(perf.static, performance.now() - t0);
   }
 
@@ -222,11 +226,17 @@ async function main() {
     // Re-render when the cache misses the view, when the zoom has settled, or when a zoom-in gets too blurry.
     // A pinch counts as moving: the scale changes every pointer event, and re-rendering each one would stall.
     const settling = moving || gestureZoom;
-    if (!covers || (!settling && Math.abs(ratio - 1) > 1e-3) || ratio > 2) {
+    // A cache rendered ahead for a zoom-out is coarser than the screen until the zoom lands; that is expected.
+    const tooBlurry = ratio > 2 && !(cache.ahead && cam.zoomTarget);
+    if (!covers || (!settling && Math.abs(ratio - 1) > 1e-3) || tooBlurry) {
       // A pure pan (same layer, same zoom) that ran off an edge: lead the new cache in that direction.
       const pan = sameKey && cam.scale === c.s && !gestureZoom
         ? [v.x0 < c.x0 ? -1 : v.x1 > c.x1 ? 1 : 0, v.y0 < c.y0 ? -1 : v.y1 > c.y1 ? 1 : 0] : null;
-      renderStatic(pan);
+      // Zooming out with the wheel or keys: render the view where the zoom will land, once. Rendering the current
+      // view instead runs off the cache again a few frames later, so every notch cost several full renders.
+      const rest = !gestureZoom && !cam.flight ? cam.zoomRest() : null;
+      if (rest && rest.scale < cam.scale) renderStatic(null, rest);
+      else renderStatic(pan);
       if (!settling) scheduleWarm();
     }
 

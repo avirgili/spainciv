@@ -20,7 +20,7 @@ from ..core.store import load_interim, load_interim_payload, write_web
 from ..sources.geonames_es import fold
 from .infrastructure import SITE_RINGS, links_of, sample_cells
 
-REQUIRES = ["_world", "natural_earth_roads", "natural_earth", "eurostat_ports", "eurostat_airports", "geonames_es",
+REQUIRES = ["_world", "natural_earth_roads", "natural_earth", "osm_rail_hs", "eurostat_ports", "eurostat_airports", "geonames_es",
             REGION.boundaries, "cities.json"]
 PRODUCES = ["infrastructure.json"]
 REGIONS = ("spain",)
@@ -32,7 +32,10 @@ RAIL_MAX_SCALERANK = 99
 RAIL_MAIN_SCALERANK = 7
 # Ids kept from the US map (the browser styles links by class index); names in Spanish.
 ROAD_CLASSES = [{"id": "interstate", "name": "Autovía o autopista"}, {"id": "major", "name": "Carretera principal"}]
-RAIL_TIERS = [{"id": "main", "name": "Línea principal"}, {"id": "secondary", "name": "Línea secundaria"}]
+# Tier 2 is new to Spain (the browser draws it apart): the high-speed lines, from OpenStreetMap.
+RAIL_TIERS = [{"id": "main", "name": "Línea principal"}, {"id": "secondary", "name": "Línea secundaria"},
+              {"id": "high_speed", "name": "Alta velocidad"}]
+HIGH_SPEED = 2
 # Airport classes by share of Spain's passengers, the FAA's hub rule: 1%+, 0.25-1%, 0.05-0.25%, less.
 HUBS = {"L": "Gran aeropuerto", "M": "Aeropuerto mediano", "S": "Aeropuerto pequeño", "N": "Aeropuerto regional"}
 HUB_SHARES = [("L", 0.01), ("M", 0.0025), ("S", 0.0005)]
@@ -43,13 +46,59 @@ PORT_TOWN = {
     "Castellón": "Castelló de la Plana", "Morro Jable": "Morro del Jable",
 }
 
+# Names shown in the game: the official current name where Eurostat keeps an older one.
+PORT_NAME = {"La Coruña": "A Coruña", "Villagarcía (de Arosa)": "Vilagarcía de Arousa"}
+
+# OurAirports names are in English ("Seville Airport"); these are Aena's names, by ICAO code.
+AIRPORT_NAME = {
+    "LEMD": "Aeropuerto Adolfo Suárez Madrid-Barajas", "LEBL": "Aeropuerto Josep Tarradellas Barcelona-El Prat",
+    "LEPA": "Aeropuerto de Palma de Mallorca", "LEMG": "Aeropuerto de Málaga-Costa del Sol",
+    "LEAL": "Aeropuerto de Alicante-Elche Miguel Hernández", "GCLP": "Aeropuerto de Gran Canaria",
+    "GCTS": "Aeropuerto de Tenerife Sur", "LEVC": "Aeropuerto de Valencia", "LEZL": "Aeropuerto de Sevilla",
+    "LEIB": "Aeropuerto de Ibiza", "GCRR": "Aeropuerto César Manrique-Lanzarote",
+    "GCXO": "Aeropuerto de Tenerife Norte-Ciudad de La Laguna", "LEBB": "Aeropuerto de Bilbao",
+    "GCFV": "Aeropuerto de Fuerteventura", "LEMH": "Aeropuerto de Menorca",
+    "LEST": "Aeropuerto de Santiago-Rosalía de Castro", "LEGE": "Aeropuerto de Girona-Costa Brava",
+    "LEAS": "Aeropuerto de Asturias", "GCLA": "Aeropuerto de La Palma", "LERS": "Aeropuerto de Reus",
+    "LECO": "Aeropuerto de A Coruña", "LEGR": "Aeropuerto Federico García Lorca Granada-Jaén",
+    "LEVX": "Aeropuerto de Vigo", "LEXJ": "Aeropuerto Seve Ballesteros-Santander",
+    "LEMI": "Aeropuerto Internacional de la Región de Murcia", "LEJR": "Aeropuerto de Jerez",
+    "LEAM": "Aeropuerto de Almería", "LEZG": "Aeropuerto de Zaragoza", "GEML": "Aeropuerto de Melilla",
+    "LESO": "Aeropuerto de San Sebastián", "GCHI": "Aeropuerto de El Hierro", "LEVT": "Aeropuerto de Vitoria",
+    "LEPP": "Aeropuerto de Pamplona", "LEVD": "Aeropuerto de Valladolid", "LEBG": "Aeropuerto de Burgos",
+    "LELN": "Aeropuerto de León", "LEBZ": "Aeropuerto de Badajoz", "LELC": "Aeropuerto de San Javier",
+    "LEHC": "Aeropuerto de Huesca-Pirineos", "LERJ": "Aeropuerto de Logroño-Agoncillo",
+    "LECH": "Aeropuerto de Castellón", "LEDA": "Aeropuerto de Lleida-Alguaire", "LESA": "Aeropuerto de Salamanca",
+    "GCGM": "Aeropuerto de La Gomera", "LEAB": "Aeropuerto de Albacete", "LEBA": "Aeropuerto de Córdoba",
+    "LERL": "Aeropuerto de Ciudad Real", "LEMO": "Aeropuerto de Sevilla-Morón",
+}
+
+
+# OurAirports towns that are in English or not a municipality.
+AIRPORT_CITY = {
+    "Seville": "Sevilla", "Gran Canaria Island": "Gran Canaria", "Ibiza (Eivissa)": "Ibiza", "El Matorral": "Puerto del Rosario",
+    "Mahón (Maó)": "Mahón", "Ranón": "Castrillón", "Sta Cruz de la Palma, La Palma Island": "Santa Cruz de La Palma",
+    "El Hierro Island": "El Hierro", "Alava": "Vitoria",
+}
+
+
+def airport_name(icao: str, name: str) -> str:
+    """Aena's name, or the English one turned into "Aeropuerto de …"."""
+    if icao in AIRPORT_NAME:
+        return AIRPORT_NAME[icao]
+    base = name.removesuffix(" Airport").removesuffix(" International").strip()
+    return f"Aeropuerto de {base}" if base else name
+
+
 RULES = {
     "roads": "Carreteras de Natural Earth 1:10m dentro de España, tomadas cada 4 km y llevadas a enlaces entre "
              "centros de hexágono. Clase 0: autovías y autopistas. Clase 1: el resto de carreteras de Natural Earth "
              "(salvo pistas), donde no hay ya una autovía entre los mismos dos hexágonos. Es dibujo, no estadística: "
              "el trazado de Natural Earth es antiguo.",
     "rail": "Todos los ferrocarriles de Natural Earth 1:10m, recortados a España; línea principal = rango "
-            f"{RAIL_MAIN_SCALERANK} o menos, secundaria el resto. Natural Earth no distingue la alta velocidad.",
+            f"{RAIL_MAIN_SCALERANK} o menos, secundaria el resto. Alta velocidad: las vías marcadas como tal en "
+            "OpenStreetMap (highspeed=yes, de ancho internacional o ibérico), que sustituyen a la vía de Natural Earth "
+            "por donde pasan.",
     "ports": "Los principales puertos de España por toneladas de mercancías (Eurostat), dibujados en la localidad "
              "que les da nombre.",
     "airports": "Los aeropuertos con tráfico regular por pasajeros (Eurostat), con su posición de OurAirports. "
@@ -104,8 +153,11 @@ def build_roads(grid, proj, owner, ne, keep):
             for (a, b), cls in sorted(cls_of.items())]
 
 
-def build_rail(grid, proj, owner, ne, keep):
+def build_rail(grid, proj, owner, ne, keep, high_speed=()):
     tier_of = {}
+    hs = set()
+    for f in high_speed:
+        hs.update(rasterise(grid, proj, owner, [f["line"]], keep))
     for f in ne["rail"]:
         sr = f["scalerank"] if f["scalerank"] is not None else 99
         if sr > RAIL_MAX_SCALERANK:
@@ -113,6 +165,8 @@ def build_rail(grid, proj, owner, ne, keep):
         tier = 0 if sr <= RAIL_MAIN_SCALERANK else 1
         for a, b in rasterise(grid, proj, owner, f["lines"], keep):
             tier_of[(a, b)] = min(tier, tier_of.get((a, b), 9))
+    for link in hs:  # a high-speed line takes over the hex link from Natural Earth's track
+        tier_of[link] = HIGH_SPEED
     return [[a, b, t] for (a, b), t in sorted(tier_of.items())]
 
 
@@ -206,7 +260,8 @@ def build() -> None:
         return foreign_idx.locate(x, y) < 0
 
     roads, road_stubs = drop_sea_stubs(build_roads(grid, proj, owner, ne, keep), owner, grid)
-    rail, rail_stubs = drop_sea_stubs(build_rail(grid, proj, owner, ne, keep), owner, grid)
+    hs_payload = load_interim_payload("osm_rail_hs")
+    rail, rail_stubs = drop_sea_stubs(build_rail(grid, proj, owner, ne, keep, hs_payload["data"]["lines"]), owner, grid)
     print(f"    links over the sea: {road_stubs} road and {rail_stubs} rail links fewer (dropped, or rerouted on land)")
 
     bounds = load_interim(REGION.boundaries)
@@ -222,7 +277,7 @@ def build() -> None:
         if at is None:
             unplaced.append(p["name"])
             continue
-        ports.append({"id": p["id"], "name": p["name"], "type": "coastal", "rank": rank, "tons": p["tonnes"],
+        ports.append({"id": p["id"], "name": PORT_NAME.get(p["name"], p["name"]), "type": "coastal", "rank": rank, "tons": p["tonnes"],
                       "domestic": None, "foreign": None, "imports": None, "exports": None, "year": p["year"], **at})
 
     air_payload = load_interim_payload("eurostat_airports")
@@ -235,16 +290,16 @@ def build() -> None:
             continue
         share = a["passengers"] / total
         hub = next((h for h, s in HUB_SHARES if share >= s), "N")
-        airports.append({"id": a["iata"] or a["id"], "icao": a["id"], "name": a["name"], "city": a["city"], "hub": hub,
+        airports.append({"id": a["iata"] or a["id"], "icao": a["id"], "name": airport_name(a["id"], a["name"]), "city": AIRPORT_CITY.get(a["city"], a["city"]), "hub": hub,
                          # "enplanements" is the field the browser reads; here it holds passengers (arrivals + departures)
                          "enplanements": a["passengers"], "enplanements_prev": a["passengers_prev"],
                          "cargo_lbs": None, "year": a["year"], **at})
 
     write_web("infrastructure.json", {
         "version": 1,
-        "vintage": {"roads": ne_payload["vintage"], "rail": ne_payload["vintage"], "ports": ports_payload["vintage"],
+        "vintage": {"roads": ne_payload["vintage"], "rail": f"{ne_payload['vintage']}; alta velocidad: {hs_payload['vintage']}", "ports": ports_payload["vintage"],
                     "airports": air_payload["vintage"]},
-        "sources": ["natural_earth_roads", "eurostat_ports", "eurostat_airports"],
+        "sources": ["natural_earth_roads", "osm_rail_hs", "eurostat_ports", "eurostat_airports"],
         "rules": RULES,
         "road_classes": ROAD_CLASSES,
         "rail_tiers": RAIL_TIERS,

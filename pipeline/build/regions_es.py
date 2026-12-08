@@ -1,8 +1,8 @@
 """Spain's autonomous communities (states.json) and provinces (counties.json).
 
 Communities: the same economic profile as a city, but summed over their provinces instead of shared out by
-population: Eurostat's provincial employment and GDP (economy_es), Eurostat's population on 1 January and its change
-since 2021, income per household (INE ADRH: the municipal means weighted by population), rent (MIVAU SERPAVI: the
+population: Eurostat's provincial employment and GDP (economy_es), the municipal register's population and its change
+(Eurostat LAU, summed over the municipalities, as for the nation and the cities), income per household (INE ADRH: the municipal means weighted by population), rent (MIVAU SERPAVI: the
 municipal medians weighted by the dwellings let), the value of a 90 m² home at the provinces' appraised price per m²
 (weighted by population), and unemployment (INE EPA: the provinces' rates weighted by population, an approximation
 of the community's own rate). Plus ranks, a label anchor, land-cover shares and the mapped power plants, as in the US
@@ -33,7 +33,6 @@ PRODUCES = ["states.json", "counties.json"]
 REGIONS = ("spain",)
 
 TYPICAL_HOME_M2 = 90
-GROWTH_FROM = "2021"
 ENERGY_NOTE = ("Solo las centrales y agrupaciones eólicas y solares dibujadas como recursos, cada una por encima del "
                "tamaño mínimo de su tipo: no es toda la potencia instalada de la comunidad.")
 COUNTY_LAND = ["forest", "crop", "pasture", "developed"]
@@ -100,7 +99,8 @@ def municipality_units(lau: dict, seats: dict, world: dict) -> dict[str, str]:
 def build() -> None:
     world = load_interim("_world")
     nuts = load_interim("gisco_nuts")
-    lau = load_interim("gisco_lau")["municipalities"]
+    lau_doc = load_interim("gisco_lau")
+    lau = lau_doc["municipalities"]
     seats = load_interim("geonames_es")["seats"]
     eurostat = load_interim_payload("eurostat_regional")["data"]
     paro_payload = load_interim_payload("ine_epa_paro")
@@ -120,15 +120,16 @@ def build() -> None:
     abbr_of = {f: meta_state[f]["abbr"] for f in state_codes}
     unit_of = municipality_units(lau, seats, world)
 
-    pop_series = eurostat["pop_nuts3"]
-    latest = max(y for s in pop_series.values() for y in s)
+    # Population and growth from the municipal register (padrón, Eurostat LAU), like the nation and the cities, so
+    # communities and provinces add up to the national figure and share its growth window.
+    latest, growth_from = str(lau_doc["year"]), str(lau_doc["growth_from"])
 
     def unit_state(g: str) -> str:
         return meta_county[g]["state_fips"]
 
     # --- per province (NUTS 3) ------------------------------------------------------------------------------------
-    pop = {g: pop_series.get(g, {}).get(latest) for g in county_codes}
-    pop_before = {g: pop_series.get(g, {}).get(GROWTH_FROM) for g in county_codes}
+    pop: dict[str, int] = {}
+    pop_before: dict[str, int] = {}
     area: dict[str, float] = {}
     inc_hh, inc_pp, rent = Weighted(), Weighted(), Weighted()
     for code, m in lau.items():
@@ -136,6 +137,8 @@ def build() -> None:
         if not g:
             continue
         area[g] = area.get(g, 0.0) + (m.get("area_km2") or 0)
+        pop[g] = pop.get(g, 0) + (m.get("population") or 0)
+        pop_before[g] = pop_before.get(g, 0) + (m.get("population_2021") or 0)
         i = income.get(code) or {}
         inc_hh.add(g, i.get("per_household"), m["population"])
         inc_pp.add(g, i.get("per_person"), m["population"])
@@ -192,16 +195,16 @@ def build() -> None:
         rows.append([
             g, meta_county[g]["name"], abbr_of[unit_state(g)], p, _r(area.get(g), 1),
             _r(p / area[g], 1) if p and area.get(g) else None, _r(gr, 4),
-            _r(e.get("gdp")), _r(e["gdp"] / e["population"]) if e.get("gdp") and e.get("population") else None,
+            _r(e.get("gdp")), _r(e["gdp"] / p) if e.get("gdp") and p else None,
             _r(e.get("employed")), unemp.get(g), _r(inc_pp.mean(g)), _r(inc_hh.mean(g)), _r(rent.mean(g)),
             _r(m2[g] * TYPICAL_HOME_M2, -2) if m2.get(g) else None,
             _r(born_abroad.get(g), 4), _r(university.get(g), 4),
             *[land[key] for key in COUNTY_LAND], None, centre_cell(k),
         ])
     write_web("counties.json", {
-        "vintage": f"Eurostat {latest} (población), {emp_year} (empleo), {gdp_year} (PIB); "
+        "vintage": f"padrón {latest} (población); Eurostat {emp_year} (empleo), {gdp_year} (PIB); "
                    f"INE ADRH {adrh_payload['data']['year']}; EPA {paro_payload['data']['period'][1]}; censo del INE",
-        "fields": county_fields(latest, emp_year, gdp_year, adrh_payload["data"]["year"],
+        "fields": county_fields(latest, growth_from, emp_year, gdp_year, adrh_payload["data"]["year"],
                                 paro_payload["data"]["period"], housing),
         "columns": columns,
         "rows": rows,
@@ -247,7 +250,7 @@ def build() -> None:
             "unemployment": _r(un, 4), "rent_burden": _r(rt * 12 / inc, 4) if rt and inc else None,
             "gdp": _r(e["gdp"]), "gdp_year": int(gdp_year) if e["gdp"] else None,
             "growth": _r(population / st_before[f] - 1, 4) if population and st_before.get(f) else None,
-            "growth_years": [int(GROWTH_FROM), int(latest)],
+            "growth_years": [int(growth_from), int(latest)],
             "ranks": {},
             "label": label_anchor(grid, owner, i, meta["name"]),
             "land": land_shares(world, i),
@@ -265,7 +268,7 @@ def build() -> None:
     print(f"    {len(states)} communities, {len(rows)} provinces and islands ({by_city} cities placed in one)")
 
 
-def county_fields(latest, emp_year, gdp_year, adrh_year, paro_period, housing) -> list[dict]:
+def county_fields(latest, growth_from, emp_year, gdp_year, adrh_year, paro_period, housing) -> list[dict]:
     def f(key, label, fmt, unit=None, higher_is="neutral", source="", description=""):
         return {"key": key, "label": label, "format": fmt, "unit": unit, "higher_is": higher_is, "source": source,
                 "description": description}
@@ -274,18 +277,19 @@ def county_fields(latest, emp_year, gdp_year, adrh_year, paro_period, housing) -
         f("name", "Provincia", "text", source="gisco_nuts",
           description="Provincia, o isla en Baleares y Canarias (las unidades NUTS 3 de Eurostat)."),
         f("state", "Comunidad", "text", source="gisco_nuts", description="Comunidad autónoma (abreviatura)."),
-        f("population", "Población", "int", "habitantes", source="eurostat_regional",
-          description=f"Habitantes a 1 de enero de {latest} (Eurostat demo_r_pjanaggr3)."),
+        f("population", "Población", "int", "habitantes", source="gisco_lau",
+          description=f"Habitantes según el padrón a 1 de enero de {latest}: la suma de sus municipios (Eurostat LAU)."),
         f("land_km2", "Superficie", "km2", "km²", source="gisco_lau",
           description="Suma de la superficie de sus municipios (Eurostat LAU)."),
-        f("density", "Densidad", "float", "habitantes / km²", source="eurostat_regional",
+        f("density", "Densidad", "float", "habitantes / km²", source="gisco_lau",
           description="Población ÷ superficie."),
-        f("growth", "Crecimiento", "signed", "cambio de población", source="eurostat_regional",
-          description=f"Cambio de la población entre el 1 de enero de {GROWTH_FROM} y el de {latest} (Eurostat)."),
+        f("growth", "Crecimiento", "signed", "cambio de población", source="gisco_lau",
+          description=f"Cambio de la población del padrón entre el 1 de enero de {growth_from} y el de {latest} "
+                      "(Eurostat LAU)."),
         f("gdp", "PIB", "money", "€ al año", source="eurostat_regional",
           description=f"Producto interior bruto de {gdp_year} en euros corrientes (Eurostat nama_10r_3gdp)."),
         f("gdp_pc", "PIB por persona", "usd", "€ por habitante", "good", "eurostat_regional",
-          f"PIB ÷ habitantes de {emp_year} (Eurostat)."),
+          f"PIB de {gdp_year} ÷ habitantes del padrón de {latest}."),
         f("employed", "Ocupados", "int", "ocupados", source="eurostat_regional",
           description=f"Personas ocupadas en {emp_year}, donde trabajan (Eurostat nama_10r_3empers)."),
         f("unemployment", "Paro", "pct", "parados ÷ población activa", "bad", "ine_epa_paro",

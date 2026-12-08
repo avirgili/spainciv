@@ -94,7 +94,7 @@ function buildPieces(w, links, classes, offsetOf = null) {
 
 /**
  * infrastructure.json → {roads: tiles, rail: tiles, roadLinks: Set, ports, airports, counts}.
- * Road classes: 0 Interstate, 1 major highway. Rail tiers: 0 main, 1 secondary.
+ * Road classes: 0 Interstate, 1 major highway. Rail tiers: 0 main, 1 secondary, 2 high speed (where the data has it).
  */
 export function prepareNetwork(w, infra) {
   const roads = Array.isArray(infra?.roads) ? infra.roads : [];
@@ -106,7 +106,7 @@ export function prepareNetwork(w, infra) {
   const railOff = (a, b) => (roadLinks.has(a < b ? `${a},${b}` : `${b},${a}`) ? 0.2 * R : 0);
   return {
     roads: buildPieces(w, roads, [1, 0]),
-    rail: buildPieces(w, rail, [1, 0], railOff),
+    rail: buildPieces(w, rail, [1, 0, 2], railOff),
     roadLinks,
     counts: { roads: roads.length, rail: rail.length },
   };
@@ -185,7 +185,16 @@ export function drawRoads(ctx, net, vp, o) {
   ctx.globalAlpha = a0;
 }
 
-/** Railroads: a ballast bed, sleepers (near), a steel line with a bright edge. Secondary lines thinner, nearer. */
+// Per rail tier: width factor, sleeper colour and steel colour. High-speed lines are a little wider, on concrete
+// sleepers, with a dark red line so they read apart from the rest of the network.
+const RAIL_STYLE = [
+  { k: 1, tie: "#4a3424", steel: "#2a2522" },
+  { k: 0.72, tie: "rgba(74,52,36,.85)", steel: "#2a2522" },
+  { k: 1.45, tie: "#6e6a64", steel: "#c42a30", core: "rgba(255,240,226,.9)" },
+];
+
+/** Railroads: a ballast bed, sleepers (near), a steel line with a bright edge. Secondary lines thinner, nearer;
+ *  high-speed lines (tier 2) on top, in red. */
 export function drawRail(ctx, net, vp, o) {
   if (!net || o.Rpx < ROAD_MIN_RPX) return;
   const s = vp.s, Rpx = o.Rpx;
@@ -195,9 +204,10 @@ export function drawRail(ctx, net, vp, o) {
   const a0 = ctx.globalAlpha;
   ctx.globalAlpha = a0 * fade;
   ctx.lineJoin = "round";
-  const tiers = Rpx >= RAIL2_MIN_RPX ? [1, 0] : [0];
+  const tiers = Rpx >= RAIL2_MIN_RPX ? [1, 0, 2] : [0, 2];
   for (const tier of tiers) {
-    const k = tier === 0 ? 1 : 0.72;
+    const st = RAIL_STYLE[tier];
+    const k = st.k;
     const tie = clamp(Rpx * 0.11, 2.6, 9) * k; // sleeper length (css px)
     const steel = clamp(Rpx * 0.022, 0.9, 2.4) * k;
     // ballast bed: a pale casing, so the line reads on dark forest as well as on pale plains
@@ -208,7 +218,7 @@ export function drawRail(ctx, net, vp, o) {
     if (Rpx >= 16) {
       // sleepers: a dashed line as wide as a sleeper is long
       ctx.lineCap = "butt";
-      ctx.strokeStyle = tier === 0 ? "#4a3424" : "rgba(74,52,36,.85)";
+      ctx.strokeStyle = st.tie;
       ctx.lineWidth = tie / s;
       const gap = clamp(Rpx * 0.06, 2.2, 6);
       ctx.setLineDash([Math.max(0.9, gap * 0.45) / s, gap / s]);
@@ -216,10 +226,15 @@ export function drawRail(ctx, net, vp, o) {
       ctx.setLineDash([]);
     }
     ctx.lineCap = "round";
-    ctx.strokeStyle = "#2a2522";
+    ctx.strokeStyle = st.steel;
     ctx.lineWidth = (steel + (Rpx >= 16 ? 0 : 0.5)) / s;
     strokeAll(ctx, tiles, tier);
-    if (Rpx >= DETAIL_RPX) {
+    if (st.core && Rpx >= 16) {
+      // high speed, near: a light thread down the middle of the red line (far out it would only wash the red out)
+      ctx.strokeStyle = st.core;
+      ctx.lineWidth = Math.max(0.45, steel * 0.32) / s;
+      strokeAll(ctx, tiles, tier);
+    } else if (!st.core && Rpx >= DETAIL_RPX) {
       ctx.strokeStyle = "rgba(210,214,222,.7)";
       ctx.lineWidth = Math.max(0.5, steel * 0.35) / s;
       strokeAll(ctx, tiles, tier);
