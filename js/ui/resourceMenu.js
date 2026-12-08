@@ -16,12 +16,12 @@ import { glyph } from "./icon.js";
 
 // Groups in the menu, in order. Types not listed fall into a group named after their resources.json category.
 const GROUPS = [
-  { id: "power", label: "Fossil & nuclear power", types: ["nuclear", "coal_plant", "gas_plant"] },
-  { id: "renew", label: "Renewables & storage", types: ["hydro", "pumped_storage", "geothermal", "wind", "solar", "battery"] },
-  { id: "oilgas", label: "Oil & gas", types: ["oil", "gas"] },
-  { id: "mines", label: "Mines", category: "mineral" },
+  { id: "power", label: "Térmicas y nucleares", types: ["nuclear", "coal_plant", "gas_plant"] },
+  { id: "renew", label: "Renovables y almacenamiento", types: ["hydro", "pumped_storage", "geothermal", "wind", "solar", "solar_thermal", "battery"] },
+  { id: "oilgas", label: "Petróleo y gas", types: ["oil", "gas"] },
+  { id: "mines", label: "Minas", category: "mineral" },
 ];
-const CATEGORY_LABEL = { energy: "Energy", mineral: "Mines", agri: "Agriculture", other: "Other" };
+const CATEGORY_LABEL = { energy: "Energía", mineral: "Minas", agri: "Agricultura", other: "Otros" };
 
 /** Group the resource types for the menu: [{id, label, types: [type, …]}], empty groups left out. */
 export function groupResourceTypes(types) {
@@ -139,7 +139,7 @@ export function createResourceMenu({ btn, area, w, state, hash, onChange }) {
     const n = nOn();
     const on = state.showResources;
     btn.classList.toggle("active", on && n > 0);
-    const label = !on ? "hidden" : n === allIds.length ? "all shown" : `${n} of ${allIds.length} kinds shown`;
+    const label = !on ? "ocultos" : n === allIds.length ? "todos visibles" : `${n} de ${allIds.length} tipos visibles`;
     btn.setAttribute("aria-label", `Recursos (${label})`);
     const badge = on && n < allIds.length ? `<b class="ml-count">${n}</b>` : "";
     btn.innerHTML = `${glyph({ icon: "resources", emoji: "⛏️" }, 15)}<span>Recursos</span>${badge}`;

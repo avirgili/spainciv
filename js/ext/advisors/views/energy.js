@@ -8,12 +8,13 @@ import { frameBox, focusPoint } from "../core/frame.js";
 import { glyph } from "../../../ui/icon.js";
 
 const GROUPS = [
-  { id: "thermal", label: "Power plants", types: ["nuclear", "coal_plant", "gas_plant", "geothermal"] },
-  { id: "water", label: "Hydro", types: ["hydro", "pumped_storage"] },
-  { id: "renew", label: "Wind, solar & batteries", types: ["wind", "solar", "battery"] },
-  { id: "mines", label: "Mines", types: ["coal_mine", "gold", "copper", "iron", "silver", "platinum", "molybdenum", "lead_zinc", "rare_earths", "uranium"] },
-  { id: "plays", label: "Oil & gas plays", types: ["oil", "gas"] },
+  { id: "thermal", label: "Centrales térmicas y nucleares", types: ["nuclear", "coal_plant", "gas_plant", "geothermal"] },
+  { id: "water", label: "Agua", types: ["hydro", "pumped_storage"] },
+  { id: "renew", label: "Viento, sol y baterías", types: ["wind", "solar", "solar_thermal", "battery"] },
+  { id: "mines", label: "Minas", types: ["coal_mine", "gold", "copper", "iron", "silver", "platinum", "molybdenum", "lead_zinc", "rare_earths", "uranium"] },
+  { id: "plays", label: "Petróleo y gas", types: ["oil", "gas"] },
 ];
+const RENEWABLE = new Set(["hydro", "wind", "solar", "solar_thermal", "geothermal"]);
 
 export function mount(ctx) {
   const { app, data, el, link } = ctx;
@@ -28,13 +29,18 @@ export function mount(ctx) {
   const nat = res.summary?.national || {};
   const isMW = (t) => typeById.get(t)?.unit === "MW";
   const mwTypes = types.filter((t) => t.unit === "MW");
-  const states = app.data.states || [];
+  // Communities: states.json where it exists (USA), else the world's list with the totals of resources.json.
+  const states = app.data.states || (app.w.raw.states || []).map((s) => {
+    const by = res.summary?.states?.[s.abbr] || {};
+    const byType = Object.fromEntries(Object.entries(by).filter(([t]) => isMW(t)).map(([t, v]) => [t, v.value || 0]));
+    return { ...s, energy: { by_type: byType, total: Object.values(byType).reduce((a, v) => a + v, 0) } };
+  });
   const stateIdx = new Map(states.map((s, i) => [s.abbr, i]));
   // Draw groups in GROUPS order, plus any type the groups do not list.
   const listed = new Set(GROUPS.flatMap((g) => g.types));
   const groups = GROUPS.map((g) => ({ ...g, types: g.types.filter((t) => typeById.has(t)) })).filter((g) => g.types.length);
   const extra = types.filter((t) => !listed.has(t.id)).map((t) => t.id);
-  if (extra.length) groups.push({ id: "other", label: "Other", types: extra });
+  if (extra.length) groups.push({ id: "other", label: "Otros", types: extra });
 
   const st = { on: new Set(types.map((t) => t.id)), min: 0, state: null };
   ctx.setShowResources(true);
@@ -43,14 +49,20 @@ export function mount(ctx) {
   const totalMW = mwTypes.reduce((a, t) => a + (nat[t.id]?.value || 0), 0);
   const sites = mwTypes.reduce((a, t) => a + (nat[t.id]?.count || 0), 0);
   const top = el.appendChild(document.createElement("div"));
+  const hasMines = groups.some((g) => g.id === "mines"), hasPlays = groups.some((g) => g.id === "plays");
+  const renewMW = mwTypes.filter((t) => RENEWABLE.has(t.id)).reduce((a, t) => a + (nat[t.id]?.value || 0), 0);
   top.innerHTML = tiles([
-    { label: "Mapped power", value: mw(totalMW), sub: `${int(sites)} sites` },
-    { label: "Mines", value: int(groups.find((g) => g.id === "mines")?.types.reduce((a, t) => a + (nat[t]?.count || 0), 0) || 0), sub: "above size thresholds" },
-    { label: "Shale plays", value: int((nat.oil?.count || 0) + (nat.gas?.count || 0)), sub: "oil & gas hexes" },
-  ]) + `<p class="adv-callout">${esc(res.summary?.note || "Totals of the mapped sites only.")}</p>`;
+    { label: "Potencia en el mapa", value: mw(totalMW), sub: `${int(sites)} centrales o grupos` },
+    hasMines
+      ? { label: "Minas", value: int(groups.find((g) => g.id === "mines")?.types.reduce((a, t) => a + (nat[t]?.count || 0), 0) || 0), sub: "por encima del tamaño mínimo" }
+      : { label: "Renovables", value: mw(renewMW), sub: totalMW ? `${Math.round((100 * renewMW) / totalMW)} % de la potencia del mapa` : "" },
+    hasPlays
+      ? { label: "Yacimientos de esquisto", value: int((nat.oil?.count || 0) + (nat.gas?.count || 0)), sub: "hexágonos de petróleo y gas" }
+      : { label: "Nuclear", value: mw(nat.nuclear?.value || 0), sub: `${int(nat.nuclear?.count || 0)} centrales` },
+  ]) + `<p class="adv-callout">${esc(res.summary?.note || "Solo las centrales del mapa.")}</p>`;
 
   // --- national mix ---------------------------------------------------------------------------------------------
-  const mixBody = section(el, { title: "The national power mix", kicker: "Mapped sites above thresholds", note: "Capacity of the power sites on the map, by type. Small plants are not mapped, so this is <b>not</b> the country's total generating capacity: it shows where the large sites are and what they run on." });
+  const mixBody = section(el, { title: "La potencia del país", kicker: "Centrales del mapa", note: "Potencia de las centrales del mapa, por tipo. Las plantas pequeñas no están, así que <b>no</b> es toda la potencia instalada del país: muestra dónde están las grandes y qué energía usan." });
   const mixParts = mwTypes.map((t) => ({ key: t.id, label: t.name, value: nat[t.id]?.value || 0, color: t.color, text: mw(nat[t.id]?.value), icon: glyph(t, 14) })).sort((a, b) => b.value - a.value);
   const mixHover = (p) => {
     if (!p) { link.hover(null); bubbles.setSelected(null); return; }
@@ -66,14 +78,14 @@ export function mount(ctx) {
   };
   shareBar(mixBody, { parts: mixParts, legend: false, onHover: mixHover, onClick: (p) => solo(p.key) });
   const mixBars = barList(mixBody, {
-    rows: mixParts.map((p) => ({ ...p, sub: `${int(nat[p.key]?.count || 0)} sites` })),
-    onHover: mixHover, onClick: (p) => solo(p.key), ariaLabel: "Mapped capacity by type",
+    rows: mixParts.map((p) => ({ ...p, sub: `${int(nat[p.key]?.count || 0)} en el mapa` })),
+    onHover: mixHover, onClick: (p) => solo(p.key), ariaLabel: "Potencia del mapa por tipo",
   });
 
   // --- filters --------------------------------------------------------------------------------------------------
-  const fBody = section(el, { title: "Filter the map", note: "Toggle types (Alt-click to show only one). The map dims the terrain and draws each power site as a circle sized by its capacity." });
+  const fBody = section(el, { title: "Filtrar el mapa", note: "Activa o quita tipos (Alt + clic para dejar solo uno). El mapa oscurece el terreno y dibuja cada central como un círculo del tamaño de su potencia." });
   const typeChips = chips(fBody, {
-    label: "Resource types",
+    label: "Tipos de recurso",
     items: groups.flatMap((g) => g.types.map((t) => {
       const ty = typeById.get(t);
       return { key: t, label: ty.name.replace(/ \(shale play\)/, ""), color: ty.color, icon: glyph(ty, 13), count: nat[t]?.count ?? null };
@@ -83,7 +95,7 @@ export function mount(ctx) {
   const quick = document.createElement("div");
   quick.className = "adv-row";
   quick.innerHTML = groups.map((g) => `<button type="button" class="adv-mini" data-g="${g.id}">${esc(g.label)}</button>`).join("") +
-    `<button type="button" class="adv-mini" data-g="all">All</button><button type="button" class="adv-mini" data-g="none">None</button>`;
+    `<button type="button" class="adv-mini" data-g="all">Todos</button><button type="button" class="adv-mini" data-g="none">Ninguno</button>`;
   fBody.appendChild(quick);
   quick.addEventListener("click", (e) => {
     const g = e.target.closest("[data-g]")?.dataset.g;
@@ -94,13 +106,13 @@ export function mount(ctx) {
   });
   const slider = document.createElement("div");
   slider.className = "adv-slider";
-  slider.innerHTML = `<label><span>Minimum size</span><input type="range" min="0" max="3000" step="100" value="0" aria-label="Minimum power-site capacity in MW"><b>Any size</b></label>
-    <p class="adv-note adv-min-note" hidden>Mines and oil &amp; gas plays are hidden while a minimum is set: they are not measured in MW.</p>`;
+  slider.innerHTML = `<label><span>Tamaño mínimo</span><input type="range" min="0" max="3000" step="100" value="0" aria-label="Potencia mínima de las centrales en MW"><b>Cualquiera</b></label>
+    <p class="adv-note adv-min-note" hidden>Con un mínimo se ocultan las minas y los yacimientos: no se miden en MW.</p>`;
   fBody.appendChild(slider);
   const range = slider.querySelector("input");
   range.addEventListener("input", () => {
     st.min = +range.value;
-    slider.querySelector("b").textContent = st.min ? `≥ ${int(st.min)} MW` : "Any size";
+    slider.querySelector("b").textContent = st.min ? `≥ ${int(st.min)} MW` : "Cualquiera";
     slider.querySelector(".adv-min-note").hidden = !st.min;
     apply();
   });
@@ -112,18 +124,18 @@ export function mount(ctx) {
   fBody.appendChild(legendBox);
 
   // --- top sites ------------------------------------------------------------------------------------------------
-  const tBody = section(el, { title: "Sites", note: "Every mapped site that passes the filters. Hover to find it on the map; click to fly there." });
+  const tBody = section(el, { title: "Centrales", note: "Todas las del mapa que pasan los filtros. Pasa el ratón para encontrarla en el mapa; haz clic para ir allí." });
   const sizeSort = (r) => (isMW(r.type) && fin(r.value) ? r.value : null);
   const table = createTable(tBody, {
-    caption: "Mapped resource sites",
-    search: "Search sites, states, operators",
+    caption: "Recursos del mapa",
+    search: "Buscar centrales, comunidades, empresas",
     searchText: (r) => `${r.name} ${r.state || ""} ${r.detail || ""} ${typeById.get(r.type)?.name || ""}`,
     rank: true,
     columns: [
-      { key: "name", label: "Site", align: "l", width: "minmax(0,1.7fr)", value: (r) => r.name, html: (r) => `<span class="ic">${glyph(typeById.get(r.type), 13)}</span>${esc(r.name)}` },
-      { key: "type", label: "Type", align: "l", width: "minmax(0,1fr)", value: (r) => typeById.get(r.type)?.name, text: (r) => typeById.get(r.type)?.name.replace(/ \(shale play\)/, "") || r.type },
-      { key: "state", label: "State", align: "l", width: "46px", value: (r) => r.state, text: (r) => r.state || "–" },
-      { key: "value", label: "Size", width: "minmax(0,.95fr)", value: sizeSort, text: (r) => sizeText(r), title: "Sort by capacity (MW; other units sort last)" },
+      { key: "name", label: "Nombre", align: "l", width: "minmax(0,1.7fr)", value: (r) => r.name, html: (r) => `<span class="ic">${glyph(typeById.get(r.type), 13)}</span>${esc(r.name)}` },
+      { key: "type", label: "Tipo", align: "l", width: "minmax(0,1fr)", value: (r) => typeById.get(r.type)?.name, text: (r) => typeById.get(r.type)?.name.replace(/ \(shale play\)/, "") || r.type },
+      { key: "state", label: "CA", align: "l", width: "46px", value: (r) => r.state, text: (r) => r.state || "–" },
+      { key: "value", label: "Tamaño", width: "minmax(0,.95fr)", value: sizeSort, text: (r) => sizeText(r), title: "Ordenar por potencia (MW; las demás unidades van al final)" },
     ],
     rows: [],
     sort: { key: "value", dir: "desc" },
@@ -138,8 +150,8 @@ export function mount(ctx) {
     const t = typeById.get(r.type);
     if (!fin(r.value)) return "–";
     if (t?.unit === "MW") return mw(r.value);
-    if (t?.unit === "employees") return `${int(r.value)} staff`;
-    if (/tons/.test(t?.unit || "")) return `${count3(r.value)} t/yr`;
+    if (t?.unit === "employees") return `${int(r.value)} empleados`;
+    if (/tons/.test(t?.unit || "")) return `${count3(r.value)} t/año`;
     if (/km/.test(t?.unit || "")) return `${count3(r.value)} km²`;
     return fmtValue("float", r.value);
   }
@@ -148,14 +160,14 @@ export function mount(ctx) {
   }
 
   // --- per state ------------------------------------------------------------------------------------------------
-  const sBody = section(el, { title: "Power by state", note: "Mapped capacity per state, by type. Click a state to filter everything to it; click it again to clear." });
+  const sBody = section(el, { title: "Potencia por comunidad", note: "Potencia del mapa en cada comunidad, por tipo. Haz clic en una para filtrarlo todo; otro clic lo quita." });
   const stateRows = states
     .map((s, i) => ({ key: s.abbr, label: s.name, idx: i, parts: s.energy?.by_type || {}, total: s.energy?.total || 0, text: mw(s.energy?.total) }))
     .filter((r) => r.total > 0)
     .sort((a, b) => b.total - a.total);
   const stacks = stackedBars(sBody, {
     rows: stateRows, keys: mwTypes.map((t) => ({ key: t.id, label: t.name, color: t.color })), fmt: (v) => mw(v),
-    ariaLabel: "Mapped power capacity by state",
+    ariaLabel: "Potencia del mapa por comunidad",
     onHover: (x) => {
       if (!x) return link.hover(null);
       const sIdx = x.row.idx;
@@ -165,25 +177,24 @@ export function mount(ctx) {
     onClick: (x) => setState(st.state === x.row.key ? null : x.row.key, true),
   });
   const noPower = states.filter((s) => !(s.energy?.total > 0)).map((s) => s.abbr);
-  if (noPower.length) sBody.insertAdjacentHTML("beforeend", `<p class="adv-note">No mapped power site: ${esc(noPower.join(", "))}.</p>`);
+  if (noPower.length) sBody.insertAdjacentHTML("beforeend", `<p class="adv-note">Sin centrales en el mapa: ${esc(noPower.join(", "))}.</p>`);
 
   // --- explainer ------------------------------------------------------------------------------------------------
-  const eBody = section(el, { title: "What the symbols mean", note: "Each resource type, the threshold a site must pass to be mapped, and where the data comes from." });
+  const eBody = section(el, { title: "Qué significa cada símbolo", note: "Cada tipo de recurso, el tamaño mínimo para salir en el mapa y de dónde vienen los datos." });
   eBody.innerHTML = groups.map((g) => `<h4 class="adv-h4">${esc(g.label)}</h4>${g.types.map((t) => {
     const ty = typeById.get(t);
     const s = nat[t] || {};
     const src = data.source(ty.source);
-    const total = fin(s.value) ? (ty.unit === "MW" ? mw(s.value) : `${count3(s.value)} ${ty.unit}`) : ty.unit === "km² play area" ? "areas not additive" : "";
+    const total = fin(s.value) ? (ty.unit === "MW" ? mw(s.value) : `${count3(s.value)} ${ty.unit}`) : ty.unit === "km² play area" ? "las áreas no se suman" : "";
     return `<div class="adv-explain" style="--cc:${esc(ty.color)}"><span class="ic">${glyph(ty, 22)}</span><div>
-      <b>${esc(ty.name)}</b> <span class="sub">${int(s.count || 0)} mapped${total ? ` · ${esc(total)}` : ""} · measured in ${esc(ty.unit)}</span>
-      <p>${esc(ty.description)}</p><span class="src">Source: ${esc(src ? `${src.title} (${src.vintage || src.publisher})` : ty.source)}</span></div></div>`;
+      <b>${esc(ty.name)}</b> <span class="sub">${int(s.count || 0)} en el mapa${total ? ` · ${esc(total)}` : ""} · se mide en ${esc(ty.unit)}</span>
+      <p>${esc(ty.description)}</p><span class="src">Fuente: ${esc(src ? `${src.title} (${src.vintage || src.publisher})` : ty.source)}</span></div></div>`;
   }).join("")}`).join("");
 
-  el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["eia_860m", "eia_coal", "msha_mines", "eia_shale_plays"], [
-    "Only sites above each type's threshold are mapped (e.g. gas plants of 1,500 MW or more, wind clustered per hex at 500 MW or more), so totals are <b>not</b> state or national capacity.",
-    "Capacity is nameplate-style net summer capacity (MW), not how much electricity a site produces: a 1,000 MW solar farm generates far less in a year than a 1,000 MW nuclear plant.",
-    "Mines are sized by employees (MSHA) or coal output (EIA); oil and gas plays by area. These units cannot be added to MW.",
-    "A site counts in the state its operator files it under; a few border sites sit in a hex another state owns.",
+  el.insertAdjacentHTML("beforeend", sourcesHtml(data, [...new Set(types.map((t) => t.source))], [
+    "Solo salen las centrales por encima del tamaño mínimo de su tipo (por ejemplo, la eólica sumada por hexágono), así que los totales <b>no</b> son toda la potencia de una comunidad ni del país.",
+    "La potencia (MW) no es la electricidad que se produce: una planta solar de 1.000 MW genera en un año mucho menos que una central nuclear de 1.000 MW.",
+    ...(hasMines || hasPlays ? ["Las minas se miden por empleados o producción y los yacimientos por superficie: no se pueden sumar a los MW."] : []),
   ]));
 
   // --- map ------------------------------------------------------------------------------------------------------
@@ -223,10 +234,10 @@ export function mount(ctx) {
     const sIdx = st.state ? stateIdx.get(st.state) : null;
     link.base({ dimOthers: true, states: sIdx != null ? new Set([sIdx]) : undefined });
     stateChip.innerHTML = st.state
-      ? `<span class="adv-fchip">State: <b>${esc(states[sIdx]?.name || st.state)}</b> · ${int(vis.length)} sites<button type="button" data-clear-state aria-label="Clear the state filter">✕</button></span>`
+      ? `<span class="adv-fchip">Comunidad: <b>${esc(states[sIdx]?.name || st.state)}</b> · ${int(vis.length)} centrales<button type="button" data-clear-state aria-label="Quitar el filtro de comunidad">✕</button></span>`
       : "";
     const r = (v) => 24 * Math.sqrt(v / vMax);
-    legendBox.innerHTML = sizeLegend([250, 1000, 4000].filter((v) => v <= vMax * 1.2), r, (v) => `${int(v)} MW`, "Circle area = capacity");
+    legendBox.innerHTML = sizeLegend([250, 1000, 4000].filter((v) => v <= vMax * 1.2), r, (v) => `${int(v)} MW`, "Área del círculo = potencia");
     mixBars.setSelected(st.on.size === 1 ? [...st.on][0] : null);
   }
   apply();
