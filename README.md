@@ -2,260 +2,162 @@
 
 **En línea: [avirgili.github.io/spainciv](https://avirgili.github.io/spainciv/)**
 
-SpainCIV dibuja la España real como un mapa de estrategia 4X. Es una adaptación de **usaciv** (el proyecto original,
-descrito más abajo) que cambia Estados Unidos por España:
+![España dibujada como un mapa de estrategia 4X: terreno en hexágonos, ríos, comunidades autónomas, Canarias en un recuadro y las ciudades con sus estandartes](docs/images/hero.jpg)
 
-- **Mapa:** la Península, Baleares, Ceuta y Melilla en hexágonos de 7 km (proyección Albers centrada en España), y
-  Canarias en un recuadro con su propia proyección (`Inset` en `pipeline/core/region.py`). Comunidades autónomas y
-  provincias de Eurostat GISCO (NUTS 2024), relieve de ETOPO1, usos del suelo de CORINE Land Cover 2018 (servicio del
-  IGN) y ríos de Natural Earth.
-- **Ciudades:** los municipios de 50.000+ habitantes y todas las capitales de provincia y autonómicas (población LAU
-  2023 de Eurostat, posición de GeoNames).
-- **Economía:** PIB y empleo por sector de las cuentas regionales de Eurostat. Cada ciudad recibe los datos de su
-  provincia según su parte de la población (una estimación).
+SpainCIV dibuja la **España real** como el mapa de un juego de estrategia por turnos. No es un juego, es un
+visor: el terreno sale de datos de relieve y de usos del suelo, y las ciudades tienen estandartes con su
+población y su economía. También hay carreteras, puertos, aeropuertos, bases militares, maravillas, rutas
+comerciales, lentes de colores y un consejo de asesores para explorar los datos. Cada número viene de una fuente
+pública, que se puede consultar en el **Almanaque** de la aplicación.
 
-Pendiente: capas de infraestructuras, maravillas, recursos y lentes, y adaptar `pipeline check` a España.
-
-Para ejecutarlo: `uv run python -m pipeline serve` (http://127.0.0.1:8765). Para regenerar los datos:
-`uv run python -m pipeline all`. El país se elige en `pipeline/core/region.py` (`CIV_REGION=spain`, por defecto, o
-`usa`).
-
----
-
-# usaciv: the United States as a strategy game, built from real data (the original project)
-
-**Live: [pablo-mayrgundter.github.io/usaciv](https://pablo-mayrgundter.github.io/usaciv/)** · Source code:
-[usaciv-source.zip](https://pablo-mayrgundter.github.io/usaciv/usaciv-source.zip) (also linked from the in-app help, `?`)
-
-Forked from Andrej Karpathy's original at [karpathy.ai/usaciv](https://karpathy.ai/usaciv).
-
-![The lower 48 drawn as a 4X strategy map: painted hex terrain, rivers, state names and bronze city banners](docs/images/hero.jpg)
-
-A visualizer (not a game) that draws the **real** United States like a turn-based strategy map. Hex terrain comes
-from elevation and land-cover data. Cities have yield banners built from GDP and job counts. Resources are real
-power plants, mines and shale plays. Roads, railroads, ports, forts and wonders sit on the tiles. There are lenses,
-a City View with citizens and districts, and a council of Advisors for slicing the data. Every number traces back
-to a public source in the in-app **Almanac**.
-
-It is a static site: plain ES modules and Canvas 2D, with no framework, no npm and no build step. The data is built
-by a small Python pipeline that uses only the standard library, from public downloads that need no API keys.
+Es una web estática: módulos de JavaScript y Canvas 2D, sin frameworks, sin npm y sin paso de compilación. Los
+datos los prepara un pequeño programa en Python que solo usa la biblioteca estándar y descarga ficheros públicos
+que no piden claves.
 
 <table>
   <tr>
-    <td><img src="docs/images/east-coast.jpg" alt="The Northeast at mid zoom: Interstates and railroads between city tiles, ports, universities and the city banners of New York, Philadelphia, Baltimore and Washington"></td>
-    <td><img src="docs/images/california.jpg" alt="Central California up close: the snowy Sierra, Central Valley farmland and the coast from San Luis Obispo to Los Angeles"></td>
+    <td><img src="docs/images/madrid.jpg" alt="El centro de la Península: la meseta de cultivos, el Sistema Central, Madrid, Valladolid, Zaragoza y Valencia con sus carreteras y vías de tren"></td>
+    <td><img src="docs/images/barcelona.jpg" alt="Cataluña y Aragón de cerca: los Pirineos nevados, los bosques prelitorales, Barcelona, Terrassa y Zaragoza"></td>
   </tr>
   <tr>
-    <td><img src="docs/images/rockies.jpg" alt="The Rockies and the Colorado Plateau: snow-capped ranges, mesas, the Great Basin, Denver and Salt Lake City"></td>
-    <td><img src="docs/images/lens-income.jpg" alt="The income lens: every county coloured by median household income"></td>
+    <td><img src="docs/images/lente-renta.jpg" alt="La lente de renta: cada provincia coloreada por la renta de sus hogares"></td>
+    <td><img src="docs/images/rutas.jpg" alt="Las rutas comerciales: arcos entre las comunidades que más mercancías se mueven por carretera"></td>
   </tr>
 </table>
 
-## What's in it
+## Qué tiene
 
-- **The map.** Painted hex terrain: forests, crop patchwork, wooded hills, snowy ranges, Great Basin ranges and
-  playas, Colorado Plateau mesas, marsh and suburbs. Coasts and lakes are smoothed. There are rivers and state
-  colours. Cities grow from villages into skylines across several hexes. All art is drawn in code.
-- **Yields.** The top bar and the city banners show Food, Production, Gold, Science and Culture. Gold is GDP from BEA.
-  The others are job counts by industry from the ACS. Click a yield for a report with leaderboards.
-- **Tile improvements.** Interstates and major highways, railroads, the principal ports (ranked by tonnage) and the
-  busiest airports. Turn them on and off from the **Map** menu.
-- **Military.** DoD installations are drawn as forts, one glyph per service, and the largest ranges as restricted
-  ground. The Military advisor has troops and defense dollars by state.
-- **Wonders.** 52 wonders, each chosen by a published rule: the most-visited national parks, the R1 universities
-  with the most R&D, and a set of landmarks.
-- **Trade routes.** The largest interstate freight flows between metro areas (FAF5) are drawn as caravan arcs.
-- **Lenses.** Colour every county by income, degrees, poverty, growth, broadband, homeownership, land cover, faith,
-  wellbeing, disasters, veterans and more. The legend is a histogram you can brush, and it states the caveats.
-- **City View.** Click a city:
-  - Its **citizens** appear as rows of little figures by occupation, age, commute, education and origin, so
-    San Jose's row looks different from Elkhart's.
-  - Its **districts** come from real industry specialisation (BLS QCEW location quotients): Campus, Commercial hub,
-    Industrial zone, Harbor, Theater square, Aerodrome and others. It gets a city-type badge such as
-    "Tech city" or "Motor city".
-  - It also shows GDP by industry, the workforce, resource sites, peer cities and the metro's hexes on the map.
-- **Advisors.** Docked dashboards for Energy & Resources, Economy, People, Prosperity & Housing, Knowledge, Land,
-  Military, Commerce and Culture, each linked both ways with the map. The **Explorer** turns any column of
-  states, metros or 3,100+ counties into a table and a scatter plot, and highlights your selection on the map.
-- **Sharing and navigation.**
-  - Every view has a link (the URL hash holds it), and share images are rendered off-screen.
-  - Search with `/`; press `?` for keyboard help.
-  - Works on phones.
-- **Art gallery** at `/dev/art.html`: every terrain, city, water, icon, banner and map-layer specimen at four zoom
-  levels, for working on the art.
-- **Trailer maker** at `/dev/trailer.html`: renders a 30-second 1080p MP4 trailer of the map frame by frame,
-  entirely in the browser (WebCodecs H.264 and AAC, and a small hand-written MP4 writer, with no tools to install).
-  Its soundtrack is an original score synthesised in code with the Web Audio API and timed to the cuts
-  (`web/dev/trailer/score.js`). The shots, captions, title and URL are in `web/dev/trailer/storyboard.js`.
+- **El mapa.** La Península, Baleares, Ceuta y Melilla en hexágonos de 7 km de lado, y Canarias en un recuadro con
+  su propia proyección. El terreno, todo dibujado con código, muestra cultivos, bosques, montes, sierras nevadas,
+  marismas y ciudades. También hay ríos y los límites de las comunidades autónomas y las provincias.
+- **Ciudades.** Los 154 municipios de 50.000 habitantes o más y todas las capitales de provincia y autonómicas.
+  Crecen en el mapa de aldea a ciudad de varios hexágonos.
+- **Rendimientos.** La barra superior y los estandartes muestran Comida, Producción, Oro, Ciencia y Cultura. El Oro
+  es el PIB; los demás son trabajadores por sector. Cada ciudad recibe los datos de su provincia según su parte de
+  la población (es una estimación).
+- **Paro, renta y vivienda.** El paro de cada provincia (EPA), la renta de los hogares de cada municipio, el
+  alquiler mediano, el esfuerzo que supone el alquiler y el valor de una vivienda tipo.
+- **Infraestructuras.** Autovías, carreteras principales y ferrocarril, los principales puertos (por toneladas) y
+  los aeropuertos (por pasajeros). Se activan y desactivan desde el menú **Mapa**.
+- **Militar.** Las bases, acuartelamientos y campos de maniobras de las Fuerzas Armadas, con un dibujo por ejército
+  y los grandes campos de tiro como terreno restringido.
+- **Maravillas.** Los Parques Nacionales y los bienes Patrimonio de la Humanidad de España.
+- **Rutas comerciales.** Las 30 mayores corrientes de mercancías por carretera entre comunidades, dibujadas como
+  arcos de caravana.
+- **Lentes.** Colorean el mapa por densidad, crecimiento, renta, paro, PIB por habitante, alquiler, valor de la
+  vivienda, bosque, cultivo y suelo urbano. La leyenda es un histograma y explica sus límites.
+- **Ficha de ciudad.** Haz clic en una ciudad para ver su población, economía, empleo por sector, vivienda y
+  ciudades parecidas.
+- **Asesores.** Paneles de Energía y recursos, Economía, Población, Prosperidad y vivienda, Conocimiento,
+  Territorio, Defensa, Comercio y Cultura, conectados con el mapa en los dos sentidos. El **Explorador** convierte
+  cualquier columna de comunidades, provincias o ciudades en una tabla y un gráfico de dispersión.
+- **Compartir y moverse.** Cada vista tiene su enlace. Busca con `/` y pulsa `?` para ver la ayuda del teclado.
+  Funciona en el móvil.
 
-## Quick start
+## Cómo ponerlo en marcha
 
-You need [uv](https://docs.astral.sh/uv/), which fetches a suitable Python for you (3.11+). Nothing else needs
-installing.
+Necesitas [uv](https://docs.astral.sh/uv/), que se descarga él solo un Python adecuado (3.11 o más). No hay que
+instalar nada más.
 
 ```bash
 uv run python -m pipeline serve        # http://127.0.0.1:8765
 ```
 
-The built data (`web/data/`, about 6 MB) is included, so that is all it takes to run it. `web/` is a self-contained
-static site that you can upload to any static host (Netlify, S3, GitHub Pages…).
+Los datos ya construidos (`web/data/`, unos 2 MB) vienen incluidos, así que no hace falta nada más. La carpeta
+`web/` es una web estática que se puede subir a cualquier alojamiento (GitHub Pages, Netlify…).
 
-To make a deploy package:
-
-```bash
-uv run python -m pipeline package      # → usaciv.zip: one file to upload
-```
-
-`usaciv.zip` unzips to a `usaciv/` folder: `web/` without the dev pages, plus `usaciv-source.zip`: this whole project, minus downloads and
-caches, which the in-app help links to. If you publish your own copy, change the address `pablo-mayrgundter.github.io/usaciv` in
-`web/index.html` (the social-card tags), in `SITE_URL` in `web/js/app/share.js` (printed on share images) and in
-`web/dev/trailer/storyboard.js`.
-
-To rebuild the data from the original publishers:
+Para volver a generar los datos desde los organismos que los publican:
 
 ```bash
-uv run python -m pipeline all          # download (cached) → process → build web/data/*.json → check
+uv run python -m pipeline all          # descargar (con caché) → procesar → construir web/data/*.json → comprobar
 ```
 
-The first full run downloads about 500 MB into `data/raw/` (not included in the source zip). Later runs reuse the cache.
+El país se elige en `pipeline/core/region.py`: `CIV_REGION=spain` (el valor por defecto) o `usa`.
 
-## How it works
+## Cómo funciona
 
 ```
 pipeline/
-  core/       shared plumbing: cached downloads with a provenance manifest (fetch.py), the Source base class,
-              projection (geo.py), hex grid (hexgrid.py), atomic JSON IO (store.py)
-  sources/    one module per data source: fetch() raw files, process() → data/interim/<id>.json
-  build/      builders that put the sources onto the hex map → web/data/*.json
-  check.py    validates web/data against docs/DATA_CONTRACTS.md and prints a data-quality report
-tests/        unittest suite (standard library only)
+  core/       piezas comunes: descargas con caché y registro de procedencia, proyección, rejilla de hexágonos
+  sources/    un módulo por fuente de datos: fetch() descarga, process() → data/interim/<id>.json
+  build/      constructores que llevan los datos al mapa de hexágonos → web/data/*.json
+              (los de España acaban en _es.py)
+  check.py    comprueba web/data y escribe un informe de calidad de los datos
+tests/        pruebas (solo biblioteca estándar)
 web/
-  js/         main.js (app shell), camera, hex grid (mirrors pipeline/core/hexgrid.py),
-              render/ (map layers, banners, off-screen snapshots) and render/art/ (all the tile art),
-              ui/ (panels, lenses, Almanac, minimap), app/ (app API, search, sharing, URL state),
-              ext/ (extensions: City View, Advisors, map layers)
-  data/       the generated JSON the browser loads
-  dev/        the art gallery
-docs/         DATA_CONTRACTS.md: the shape of every web/data file, shared by pipeline and browser
+  js/         la aplicación: cámara, hexágonos, dibujo del mapa (render/), paneles (ui/),
+              extensiones (ext/: ficha de ciudad, asesores, capas del mapa)
+  data/       los JSON que carga el navegador
+docs/         DATA_CONTRACTS.md: la forma de cada fichero de web/data
 ```
 
-The flow is always **source → interim → builder → web/data**:
+Los datos siempre siguen el camino **fuente → interim → constructor → web/data**:
 
-- **Sources** know nothing about hexes or the UI. Each one turns a publisher's files into tidy JSON. Any `Source`
-  subclass with a `SourceInfo` is discovered automatically.
-- **Builders** put that data onto the shared 25 km hex grid (an Albers equal-area projection). They declare
-  `REQUIRES` and `PRODUCES`, run in dependency order and are skipped when they are up to date. A builder may define
-  `check(web_dir)` to add its own lines to the data-quality report.
-- **`catalog`** writes `sources.json` from the source registry and the download manifests (URL, sha256, size and
-  date of every file). That is the Almanac's bibliography, so provenance stays accurate automatically.
-- **`check`** is the gate: every line is PASS, NOTE, WARN or FAIL, and any FAIL exits 1.
+- Las **fuentes** no saben nada de hexágonos ni de la interfaz: convierten los ficheros de cada organismo en JSON
+  ordenado.
+- Los **constructores** colocan esos datos en la rejilla de hexágonos. Declaran lo que necesitan (`REQUIRES`) y lo
+  que producen (`PRODUCES`), y se ejecutan en orden.
+- **`catalog`** escribe `sources.json`, la bibliografía del Almanaque, con la dirección, la fecha y la huella de
+  cada fichero descargado.
 
-The browser side has a small app API (`web/js/app/api.js`, documented in `docs/DATA_CONTRACTS.md`). The City View,
-the Advisors and the map layers are all **extensions** built on it, and so can anything you add:
-- `registerStaticLayer` draws into the cached map.
-- `registerOverlay` draws per frame.
-- `registerMode` and `ui.dock` give you a docked screen.
-- `addMapToggle` adds a switch to the Map menu.
-- `loadData` lazy-loads a data file.
-- `setHighlight` links a view to the map.
-
-### Commands
+### Órdenes
 
 ```bash
-uv run python -m pipeline list                        # sources and builders (in build order)
-uv run python -m pipeline fetch [source …]            # download raw files (cached; --force re-downloads)
-uv run python -m pipeline process [source …]          # raw → data/interim/<source>.json
-uv run python -m pipeline build [builder …]           # interim → web/data; up-to-date builders are skipped
-uv run python -m pipeline build cities --deps         # …also run the builders `cities` depends on
-uv run python -m pipeline build --force               # rebuild everything
-uv run python -m pipeline check                       # validate web/data + data-quality report (exit 1 on FAIL)
-uv run python -m pipeline all [--offline]             # fetch + process + build + check
-uv run python -m pipeline serve [--port 8765]         # serve web/
-uv run python -m pipeline package                     # usaciv.zip: the site to upload, with the source inside
-uv run python -m unittest discover -s tests           # tests
+uv run python -m pipeline list                        # fuentes y constructores
+uv run python -m pipeline fetch [fuente …]            # descargar (con caché; --force para volver a bajar)
+uv run python -m pipeline process [fuente …]          # ficheros → data/interim/<fuente>.json
+uv run python -m pipeline build [constructor …]       # interim → web/data
+uv run python -m pipeline check                       # comprobar web/data
+uv run python -m pipeline all [--offline]             # todo seguido
+uv run python -m pipeline serve [--port 8765]         # servir web/
+uv run python -m pipeline package                     # spainciv.zip: la web para subir, con el código dentro
+uv run python -m unittest discover -s tests           # pruebas
 ```
 
-`--offline` never touches the network: it uses the newest complete cached release of each source.
+## Fuentes de datos
 
-### Adding a data source
+Todas son públicas y ninguna pide clave. El Almanaque de la aplicación da los ficheros exactos, sus direcciones y
+sus limitaciones.
 
-1. Create `pipeline/sources/<name>.py` with a `Source` subclass. Give it a `SourceInfo` (title, publisher,
-   license, description, what it's used for), a `fetch()` that calls `self.download(url, filename)`, and a
-   `process()` that returns a dict.
-2. Use it from a builder: extend an existing one or add a module to `pipeline/build/` with `REQUIRES`, `PRODUCES`
-   and `build()`. A new lens is just another entry in `lenses.json`. Document any new file shape in
-   `docs/DATA_CONTRACTS.md`.
-3. Run `uv run python -m pipeline fetch <name> && uv run python -m pipeline process <name> && uv run python -m pipeline build --deps <builder> && uv run python -m pipeline check`.
-
-## Data sources
-
-All are public and none needs an API key: 31 sources in all. The Almanac (open it from the top bar) lists the exact
-files, URLs, checksums and caveats.
-
-| Source | Publisher | Used for |
+| Fuente | Organismo | Para qué |
 |---|---|---|
-| Cartographic boundaries 2023, 1:20M | U.S. Census Bureau | Land vs. water, state borders, county lookup |
-| Gazetteer 2024 | U.S. Census Bureau | City locations, county land area |
-| CBSA delineation files, July 2023 | Census / OMB | Metro member counties, principal cities |
-| American Community Survey 1-year (2025) | U.S. Census Bureau | City and state yields and panels, citizens, the national top bar |
-| American Community Survey 5-year (2024) | U.S. Census Bureau | County lenses, veterans |
-| Population estimates (vintage 2025) | U.S. Census Bureau | Population growth, yearly metro population |
-| CAGDP2, GDP by county and industry | Bureau of Economic Analysis | Gold yield (GDP), GDP by industry |
-| ETOPO1 via ERDDAP | NOAA NCEI | Relief, hill-shading, ocean depth |
-| NLCD 2021 | USGS / MRLC | Land cover |
-| Natural Earth 1:50m and 1:10m | Natural Earth | Neighbouring countries, lakes, rivers, roads, railroads |
-| EIA-860M generator inventory | Energy Information Administration | Power plants |
-| Mine-level coal production | Energy Information Administration | Coal mines |
-| Mines data set | Mine Safety and Health Administration | Mine locations, metal mines |
-| Tight oil & shale gas plays | Energy Information Administration | Oil and gas resources |
-| QCEW annual averages by county | Bureau of Labor Statistics | Districts and city-type badges |
-| Principal Ports of the United States | U.S. Army Corps of Engineers | Ports |
-| Enplanements, all-cargo data, NASR | Federal Aviation Administration | Airports |
-| Freight Analysis Framework FAF5 | FHWA / BTS | Trade routes |
-| MIRTA installations and ranges, FY2025 | Department of Defense | Forts, restricted ground |
-| Personnel by duty state | Defense Manpower Data Center | Troops by state |
-| Defense Spending by State | DoD Office of Local Defense Community Cooperation | Defense dollars by state |
-| Park boundaries; Visitor Use Statistics | National Park Service | Park wonders, protected land |
-| National Historic Landmarks | National Park Service | Landmark wonders |
-| IPEDS directory and enrollment | NCES, Department of Education | Universities |
-| HERD Survey | National Science Foundation (NCSES) | Universities ranked by R&D |
-| 2020 U.S. Religion Census | ASARB, distributed by ARDA | Faith lenses |
-| PLACES county data | CDC | Wellbeing lens |
-| Disaster Declarations Summaries | FEMA (OpenFEMA) | Disasters lens |
-| Billion-Dollar Weather and Climate Disasters | NOAA NCEI | Billion-dollar disasters by state |
+| Límites NUTS 2024 y municipios LAU | Eurostat GISCO | Tierra y mar, comunidades y provincias, población de las ciudades |
+| Nomenclátor GeoNames | GeoNames | Posición de las ciudades |
+| Cuentas económicas regionales | Eurostat | Oro (PIB), trabajadores por sector |
+| Encuesta de Población Activa | INE | Paro |
+| Atlas de Distribución de Renta de los Hogares | INE | Renta |
+| SERPAVI y Valor Tasado de Vivienda | Ministerio de Vivienda y Agenda Urbana | Alquiler y valor de la vivienda |
+| Encuesta Permanente de Transporte de Mercancías por Carretera | Ministerio de Transportes | Rutas comerciales |
+| CORINE Land Cover 2018 | Copernicus / AEMA, servido por el IGN | Tipo de terreno |
+| ETOPO1 | NOAA | Relieve y profundidad del mar |
+| Natural Earth 1:10m | Natural Earth | Países vecinos, ríos, lagos, carreteras y ferrocarril |
+| Puertos y aeropuertos | Eurostat (Puertos del Estado y AENA); OurAirports | Puertos y aeropuertos |
+| Instalaciones militares | OpenStreetMap | Capa militar |
+| Patrimonio de la Humanidad y Parques Nacionales | Wikidata | Maravillas |
 
-### Reading the map honestly
+### Cómo leer el mapa
 
-The map is drawn to be fun, but the numbers are real, so it is worth knowing where the game metaphor stops:
+El mapa está hecho para que sea divertido, pero los números son reales, así que conviene saber dónde acaba la
+metáfora del juego:
 
-- **Yields are names given to real figures.** Gold is GDP. Food, Production, Science and Culture are job counts by
-  industry, counted where people live.
-- **Positions are schematic.** Each hex is about 1,600 km² and shows the place it covers. District plaques show
-  what a metro specialises in, not where in the metro those jobs are. Roads and rail are generalised line work.
-- **Missing data stays missing:** it is null, never 0. Where a publisher suppresses a figure, the map says so or
-  marks the estimate (≈).
-- **Selections are rules, not opinions.** Wonders, forts and trade routes are picked by rules that are published
-  inside the data files and shown in the app.
-- **Every lens states its caveat.** For example, the Religion Census counts congregations' adherents, not what
-  residents believe, and covers about half the population.
+- **Los rendimientos son nombres para cifras reales.** El Oro es el PIB; la Comida, la Producción, la Ciencia y la
+  Cultura son trabajadores por sector.
+- **Las posiciones son esquemáticas.** Cada hexágono mide unos 130 km². Las carreteras y el tren son un dibujo
+  simplificado, no un mapa exacto.
+- **Lo que falta, falta:** un dato que no existe queda vacío, nunca a cero.
+- **Las selecciones siguen reglas, no opiniones.** Las maravillas, las bases y las rutas comerciales se eligen con
+  reglas que están escritas en los propios ficheros de datos y que la aplicación muestra.
 
-### Credits and terms
+## Origen y créditos
 
-The code is MIT-licensed (see [LICENSE](LICENSE)). That licence covers the code only, not the data. Most of the
-data comes from U.S. federal agencies and is in the public domain. Natural Earth is public domain. The faith lenses
-are figures derived from the 2020 U.S. Religion Census (© 2022 ASARB). They are used under the ARDA usage terms,
-which ask for credit to the Association of Statisticians of American Religious Bodies and the Association of
-Religion Data Archives. Please keep that credit if you reuse them.
+SpainCIV es una adaptación a España de **usaciv**, de Pablo Mayrgundter
+([pablo-mayrgundter.github.io/usaciv](https://pablo-mayrgundter.github.io/usaciv/)), que a su vez parte del original
+de Andrej Karpathy ([karpathy.ai/usaciv](https://karpathy.ai/usaciv)). El código de Estados Unidos sigue en el
+proyecto y se puede construir con `CIV_REGION=usa`.
 
-The look is inspired by turn-based 4X strategy games, but every glyph, icon and texture here is original and drawn
-in code. This project is not affiliated with or endorsed by any game publisher.
+El código tiene licencia MIT (ver [LICENSE](LICENSE)). La licencia cubre el código, no los datos: cada fuente
+tiene sus propias condiciones, que se citan en el Almanaque. Los datos de OpenStreetMap son © de sus colaboradores,
+con licencia ODbL.
 
-## Ideas
-
-- A county-level elections lens.
-- Alaska and Hawaii insets, so the whole country is on the map.
-- USDA crops as agricultural resources.
-- A county "Specialisation" lens from `districts.json`.
-- A time slider: yearly population (2020 onwards) is already in `cities.json`, and BEA has GDP history.
-
-Forks and experiments are welcome.
+El aspecto está inspirado en los juegos de estrategia 4X, pero todos los dibujos, iconos y texturas son originales
+y están hechos con código. Este proyecto no tiene relación con ninguna editorial de videojuegos.

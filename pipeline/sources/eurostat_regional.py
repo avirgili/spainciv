@@ -3,7 +3,7 @@
 Eurostat publishes Spanish provincial employment in only 6 broad sectors (NACE A*6 aggregates: A, B-E, F, G-J, K-N,
 O-U). The finer split the map's yields need (information J, professional M_N, arts & other services R-U...) exists
 only by autonomous community (NUTS 2), as hours worked. So each province's broad sector is split by its community's
-shares: e.g. a province's R-U = its O-U Ã— (R-U / O-U hours in its community). process() keeps the raw series; the
+shares: e.g. a province's R-U = its O-U × (R-U / O-U hours in its community). process() keeps the raw series; the
 `cities_es` builder does the split, so the rule lives in one place.
 
 All requests use Eurostat's public dissemination API (JSON-stat 2.0, no key).
@@ -55,14 +55,14 @@ def jsonstat_series(doc: dict, keep) -> dict:
 class EurostatRegional(Source):
     info = SourceInfo(
         id="eurostat_regional",
-        title="Cuentas econÃ³micas regionales y poblaciÃ³n (NUTS 2 y 3)",
+        title="Cuentas económicas regionales y población (NUTS 2 y 3)",
         publisher="Eurostat",
         homepage="https://ec.europa.eu/eurostat/web/regions/database",
-        license="ReutilizaciÃ³n libre citando la fuente (Â© UniÃ³n Europea, Eurostat)",
+        license="Reutilización libre citando la fuente (© Unión Europea, Eurostat)",
         description="PIB a precios corrientes por provincia (nama_10r_3gdp), empleo por provincia en 6 grandes sectores "
-        "(nama_10r_3empers), horas trabajadas por comunidad autÃ³noma en 10 sectores (nama_10r_2emhrw), que reparten los "
-        "grandes sectores de cada provincia, y poblaciÃ³n por provincia a 1 de enero (demo_r_pjanaggr3).",
-        used_for=["Oro (PIB)", "Comida, ProducciÃ³n, Ciencia y Cultura (trabajadores por sector)", "Paneles de economÃ­a"],
+        "(nama_10r_3empers), horas trabajadas por comunidad autónoma en 10 sectores (nama_10r_2emhrw), que reparten los "
+        "grandes sectores de cada provincia, y población por provincia a 1 de enero (demo_r_pjanaggr3).",
+        used_for=["Oro (PIB)", "Comida, Producción, Ciencia y Cultura (trabajadores por sector)", "Paneles de economía"],
     )
 
     def _file(self, stem: str) -> str:
