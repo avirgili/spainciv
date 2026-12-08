@@ -26,6 +26,12 @@ export const ADVISORS = [
   { id: "explorer", name: "Explorador", role: "Cartógrafo", color: "#9a7bc9", dark: "#1e1236", blurb: "Cruza todos los números: cualquier nivel, cualquier columna, cualquier gráfico.", load: () => import("./views/explorer.js") },
 ];
 const byId = new Map(ADVISORS.map((a) => [a.id, a]));
+// Guided explorations (#advisor=<advisor>&tema=<id>): the advisor that hosts each one and the lens it colours the
+// map with (views/rentTour.js holds the exploration itself).
+const TEMAS = [
+  { id: "alquiler", advisor: "prosperity", lens: "rent", title: "¿Dónde pesa más el alquiler?", sub: "Qué parte de la renta de un hogar se va en el alquiler, ciudad por ciudad." },
+];
+const TEMA_LENS = Object.fromEntries(TEMAS.map((t) => [t.id, t.lens]));
 // The council picker groups its advisors (any advisor not listed here is added to the last group).
 const COUNCIL = (() => {
   const g = [
@@ -56,6 +62,7 @@ export function install(app) {
   let dock = null;
   let active = null; // {adv, api, cleanup: [fn], bubbles: [b], token}
   let current = null; // advisor id or "council"
+  let curParams = {}; // the open view's params; tema / comparar are kept in the link
   let pendingTeardown = false;
   let token = 0;
   let lastId = null;
@@ -73,7 +80,7 @@ export function install(app) {
     onClick: () => (app.mode === "advisor" ? app.setMode(null) : app.setMode("advisor", { id: lastId })),
   });
   if (btn) {
-    btn.innerHTML = `<svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.5 3 7v2h18V7z" fill="currentColor"/><path d="M5 10.5h2.6v7H5zM10.7 10.5h2.6v7h-2.6zM16.4 10.5H19v7h-2.6zM3.5 19h17v2.5h-17z" fill="currentColor"/></svg><span class="lbl">Advisors</span>`;
+    btn.innerHTML = `<svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.5 3 7v2h18V7z" fill="currentColor"/><path d="M5 10.5h2.6v7H5zM10.7 10.5h2.6v7h-2.6zM16.4 10.5H19v7h-2.6zM3.5 19h17v2.5h-17z" fill="currentColor"/></svg><span class="lbl">Asesores</span>`;
     btn.setAttribute("aria-pressed", "false");
   }
   app.on("mode", ({ name }) => btn?.setAttribute("aria-pressed", String(name === "advisor")));
@@ -115,7 +122,7 @@ export function install(app) {
   }
 
   function switchTo(id, params = {}) {
-    if (app.mode === "advisor" && (id || "council") === current && !Object.keys(params).length) return;
+    if (app.mode === "advisor" && (id || "council") === current && !Object.keys(params).length && !curParams.tema) return;
     app.setMode("advisor", { ...params, id: id || null });
   }
 
@@ -165,15 +172,25 @@ export function install(app) {
       return;
     }
     main.innerHTML = `${titleHtml(adv)}<div class="adv-body"><div class="adv-loading">El ${esc(adv.role.toLowerCase())} está reuniendo las cifras…</div></div>`;
+    // A guided exploration's lens goes on right away, so the link (and the history entry) that opens the exploration
+    // already names it; the view adopts it through ctx.setLens, which restores the viewer's lens on exit.
+    const early = params?.tema ? TEMA_LENS[params.tema] : null;
+    const pre = early && app.lensById?.get(early) ? { lens: app.state.lens } : null;
+    if (pre) app.setLens(early);
+    const undoEarly = () => { if (pre && app.state.lens?.id === early) app.setLens(pre.lens || null); };
     let mod;
     try {
       [mod] = await Promise.all([adv.load(), ensureData()]);
     } catch (err) {
       console.error(err);
       if (my === token) main.querySelector(".adv-body").innerHTML = `<p class="adv-empty pad">Este asesor no se ha podido cargar (${esc(err.message || err)}).</p>`;
+      undoEarly();
       return;
     }
-    if (my !== token || app.mode !== "advisor") return;
+    if (my !== token || app.mode !== "advisor") {
+      if (app.mode !== "advisor") undoEarly();
+      return;
+    }
     const body = main.querySelector(".adv-body");
     // The loading line stays while an advisor that awaits its own files mounts; it is removed once the view is up.
     const loading = body.querySelector(".adv-loading");
@@ -201,7 +218,7 @@ export function install(app) {
        *  viewer had is restored on exit, unless they have picked another one themselves since. */
       setLens(ref) {
         if (!a.lensSaved) {
-          a.lensSaved = { lens: app.state.lens, ours: new Set() };
+          a.lensSaved = pre ? { lens: pre.lens, ours: new Set(app.state.lens ? [app.state.lens] : []) } : { lens: app.state.lens, ours: new Set() };
           a.cleanup.push(() => {
             const cur = app.state.lens;
             if (cur === a.lensSaved.lens || (cur && !a.lensSaved.ours.has(cur))) return;
@@ -212,6 +229,13 @@ export function install(app) {
         if (app.state.lens) a.lensSaved.ours.add(app.state.lens);
       },
       switchTo,
+      /** Update params that live in the link (tema, comparar) without rebuilding the view. */
+      setParams(patch) {
+        if (active !== a) return;
+        curParams = { ...curParams, ...patch };
+        for (const k of Object.keys(curParams)) if (curParams[k] == null || curParams[k] === "") delete curParams[k];
+        app.hash?.soon?.();
+      },
       cleanup: (fn) => a.cleanup.push(fn),
     };
     try {
@@ -292,7 +316,9 @@ export function install(app) {
       // Remember where the camera was when the advisors opened (not on a switch between advisors), to fly back on exit.
       if (!pendingTeardown && !current) prevCam = { x: app.cam.x, y: app.cam.y, scale: app.cam.scale };
       pendingTeardown = false;
-      show(params?.id && byId.has(params.id) ? params.id : null, params);
+      const id = params?.id && byId.has(params.id) ? params.id : null;
+      curParams = id && params?.tema ? { tema: params.tema, ...(params.comparar ? { comparar: params.comparar } : {}) } : {};
+      show(id, params);
     },
     exit() {
       // A switch between advisors is exit() + enter() in one go: keep the dock and only rebuild its content.
@@ -303,6 +329,7 @@ export function install(app) {
         pendingTeardown = false;
         teardownView();
         current = null;
+        curParams = {};
         framedFor = null;
         // Back to the view the advisors were opened from (unless another mode, e.g. the City view, took over).
         const p = prevCam;
@@ -327,15 +354,40 @@ export function install(app) {
     },
   });
 
+  // #advisor=<id>, plus #tema=<exploration>&comparar=<city ids> for a guided exploration inside an advisor.
+  const linkParams = () => {
+    const tema = app.hash.value("tema"), comparar = app.hash.value("comparar");
+    return tema ? { tema, ...(comparar ? { comparar } : {}) } : {};
+  };
+  const sameParams = (p) => (p.tema || "") === (curParams.tema || "") && (p.comparar || "") === (curParams.comparar || "");
+  const fromLink = () => {
+    const v = app.hash.value("advisor");
+    if (!v) return;
+    const id = byId.has(v) ? v : null;
+    const p = id ? linkParams() : {};
+    if (app.mode !== "advisor" || (id || "council") !== current || !sameParams(p)) app.setMode("advisor", { ...p, id });
+  };
   app.hash.register("advisor", {
     get: () => (app.mode === "advisor" ? current || "council" : null),
     set(v) {
-      if (v) {
-        const id = byId.has(v) ? v : null;
-        if (app.mode !== "advisor" || (id || "council") !== current) app.setMode("advisor", { id });
-      } else if (app.mode === "advisor") app.setMode(null);
+      if (v) fromLink();
+      else if (app.mode === "advisor") app.setMode(null);
     },
   });
+  for (const key of ["tema", "comparar"]) {
+    app.hash.register(key, {
+      get: () => (app.mode === "advisor" ? curParams[key] ?? null : null),
+      set: () => fromLink(),
+    });
+  }
 
-  app.advisors = { list: ADVISORS, open: (id, params) => switchTo(id, params), get current() { return current; }, data: () => data, ensureData };
+  app.advisors = {
+    list: ADVISORS, open: (id, params) => switchTo(id, params), get current() { return current; }, data: () => data, ensureData,
+    /** The guided explorations whose lens exists; openTour(id) opens one. */
+    tours: TEMAS.filter((t) => byId.has(t.advisor) && app.lensById?.get(t.lens)).map((t) => ({ id: t.id, title: t.title, sub: t.sub })),
+    openTour(id) {
+      const t = TEMAS.find((x) => x.id === id);
+      if (t) switchTo(t.advisor, { tema: t.id });
+    },
+  };
 }

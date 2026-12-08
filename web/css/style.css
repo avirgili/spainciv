@@ -103,6 +103,21 @@ kbd {
 .sr-main b { font-family: var(--serif); color: var(--gold-bright); font-weight: normal; font-size: 14px; }
 .sr-sub { color: var(--ink-dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sr-pop { color: var(--ink-dim); font-variant-numeric: tabular-nums; font-size: 12px; }
+
+/* City picker (js/ui/cityPicker.js): a search box with suggestions, inside the City view and the advisors. */
+.cpick { position: relative; }
+.cpick-in { width: 100%; box-sizing: border-box; padding: 6px 9px; font: 13px var(--sans); color: var(--ink); background: rgba(0,0,0,.3);
+  border: 1px solid rgba(201,164,92,.45); border-radius: 4px; }
+.cpick-in::placeholder { color: var(--ink-dim); }
+.cpick-in:disabled { opacity: .6; }
+.cpick-list { position: absolute; left: 0; right: 0; top: calc(100% + 3px); z-index: 5; padding: 3px; max-height: 240px; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 5px; box-shadow: 0 8px 22px rgba(0,0,0,.5); }
+.cpick-it { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 8px; padding: 5px 7px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+.cpick-it.sel { background: linear-gradient(90deg, rgba(201,164,92,.28), rgba(201,164,92,.08)); }
+.cpick-it b { font: normal 13px var(--serif); color: var(--gold-bright); }
+.cpick-it small { color: var(--ink-dim); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cpick-it span { color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.cpick-empty { padding: 6px 8px; font-size: 12px; color: var(--ink-dim); }
 .sr-empty { padding: 10px; color: var(--ink-dim); font-size: 13px; }
 
 /* share popover + toast */
@@ -455,6 +470,32 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
 .help-row .keys { display: flex; flex-wrap: wrap; gap: 4px; }
 .help-foot { margin: 14px 0 0; font-size: 12px; color: var(--ink-dim); }
 .help-foot a { color: var(--gold-bright); }
+.help-welcome { margin: 0 0 4px; font-size: 13px; color: var(--ink-dim); }
+
+/* Welcome screen (js/app/welcome.js), in the help card's frame. */
+.welcome-card { width: min(620px, 94vw); }
+.welcome-card h2 { padding-right: 30px; }
+.welcome-card h3 { margin-top: 14px; }
+.wl-lead { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
+.wl-what { margin: 0 0 4px; font-size: 13px; color: var(--ink-dim); line-height: 1.5; }
+.wl-what b { color: var(--ink); }
+.wl-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 13px; line-height: 1.45; }
+.wl-steps li { display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: start; }
+.wl-steps b { color: var(--gold-bright); font-weight: normal; font-family: var(--serif); font-size: 14px; }
+.wl-ic { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--gold-bright);
+  background: rgba(201,164,92,.14); border: 1px solid rgba(201,164,92,.45); }
+.wl-tour { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; width: 100%; padding: 10px 12px; text-align: left; cursor: pointer;
+  font: inherit; color: var(--ink); border-radius: 6px; border: 1px solid #3f9c82;
+  background: linear-gradient(90deg, rgba(63,156,130,.3), rgba(0,0,0,.2)); }
+.wl-tour:hover, .wl-tour:focus-visible { border-color: var(--gold-bright); }
+.wl-tour b { font: normal 16px var(--serif); color: var(--gold-bright); }
+.wl-tour span { grid-column: 1; font-size: 12px; color: var(--ink-dim); }
+.wl-tour i { grid-column: 2; grid-row: 1 / 3; align-self: center; font-style: normal; font-size: 24px; color: var(--gold); }
+.wl-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.wl-btn { padding: 6px 14px; font: 13px var(--sans); cursor: pointer; color: var(--gold-bright); background: rgba(0,0,0,.25);
+  border: 1px solid rgba(201,164,92,.55); border-radius: 4px; }
+.wl-btn:hover { border-color: var(--gold-bright); }
+.wl-btn.primary { color: #1a1206; font-weight: 600; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); border-color: var(--gold-bright); }
 
 #loading {
   position: fixed; inset: 0; display: grid; place-items: center; z-index: 50; background: #0c2238;

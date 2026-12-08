@@ -400,3 +400,33 @@ body.adv-tip-on #tooltip { display: none !important; }
 .adv-olist li { margin: 2px 0; }
 .adv-olist b { font-weight: 600; color: var(--ink); }
 .adv-cols-chart svg { height: 110px; }
+
+/* Guided exploration (views/rentTour.js) and its entry card in the Prosperity advisor. */
+.adv-tour { padding: 14px 16px 12px; border-bottom: 1px solid rgba(201,164,92,.18);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--adv) 18%, transparent), transparent); }
+.adv-tour h3 { margin: 2px 0 6px; font: normal 19px var(--serif); color: var(--gold-bright); }
+.adv-tour p { margin: 0 0 8px; }
+.adv-tour-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.adv-mini.primary { color: #1a1206; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); border-color: var(--gold-bright); font-weight: 600; }
+.adv-mini.primary:hover { color: #000; }
+.adv-tour-msg { margin: 6px 0 0; font-size: 11.5px; color: var(--ink-dim); word-break: break-all; }
+.adv-tour-msg:empty { display: none; }
+.adv-tour-card { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto auto; column-gap: 10px; width: calc(100% - 32px);
+  margin: 12px 16px 4px; padding: 10px 12px; text-align: left; cursor: pointer; color: var(--ink); font: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--adv) 22%, rgba(0,0,0,.25)), rgba(0,0,0,.18));
+  border: 1px solid color-mix(in srgb, var(--adv) 60%, transparent); border-radius: 6px; }
+.adv-tour-card:hover, .adv-tour-card:focus-visible { border-color: var(--gold-bright); }
+.adv-tour-card b { font: normal 15px var(--serif); color: var(--gold-bright); }
+.adv-tour-card .d { font-size: 12px; color: var(--ink-dim); }
+.adv-tour-card i { grid-column: 2; grid-row: 1 / 4; align-self: center; font-style: normal; font-size: 22px; color: var(--gold); }
+.adv-formula { margin: 4px 0 10px; padding: 8px 10px; border-radius: 4px; background: rgba(0,0,0,.25); border-left: 3px solid var(--adv); font-size: 13px; }
+.adv-defs { margin: 0 0 8px; font-size: 12px; }
+.adv-defs dt { color: var(--gold-bright); margin-top: 6px; }
+.adv-defs dd { margin: 1px 0 0; color: var(--ink-dim); }
+.adv-defs .v { color: var(--ink); }
+.adv-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 8px; }
+.adv-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 9px; font-size: 12px; border-radius: 12px;
+  background: rgba(201,164,92,.16); border: 1px solid rgba(201,164,92,.45); }
+.adv-chip button { padding: 0 5px; font-size: 11px; line-height: 16px; cursor: pointer; color: var(--ink-dim); background: none; border: none; border-radius: 8px; }
+.adv-chip button:hover { color: #fff; background: rgba(255,255,255,.12); }
+.adv-sec .cpick { margin-bottom: 8px; }

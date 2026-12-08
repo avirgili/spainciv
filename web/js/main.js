@@ -21,6 +21,7 @@ import { installExtensions } from "./ext/index.js";
 import { setCurrency } from "./format.js";
 import { initShare } from "./app/share.js";
 import { initHelp } from "./app/help.js";
+import { initWelcome } from "./app/welcome.js";
 
 const { drawStatic, drawOverlay, OCEAN_BG } = mapRender;
 
@@ -122,7 +123,8 @@ async function main() {
     url.schedule();
   });
   const pedia = initPedia({ world, nation, lenses: lensFile, sources: sources || [], w, resources, states });
-  const help = initHelp();
+  let welcome = null; // set up once the extensions are in (its guided exploration lives in the advisors)
+  const help = initHelp({ onWelcome: () => welcome?.open() });
 
   // --- static layer cache ----------------------------------------------------------------------------------------
   // Tiles, glyphs, rivers, borders, labels and resources are rendered into an offscreen canvas covering the view
@@ -1165,6 +1167,7 @@ async function main() {
 
   // Esc closes the topmost thing: help, search, share, a top-bar report, lens picker, Almanac, then the panel.
   function escape() {
+    if (welcome?.isOpen) return welcome.close();
     if (help.isOpen) return help.close();
     if (search.isOpen) return search.close();
     if (share.isOpen) return share.close();
@@ -1188,6 +1191,7 @@ async function main() {
     }
     if (k === "Escape") { escape(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+    if (welcome?.isOpen) return;
     if (k === "?") { e.preventDefault(); help.toggle(); return; }
     if (help.isOpen || pedia.isOpen) return;
     if (k === "/") {
@@ -1375,7 +1379,14 @@ async function main() {
   requestAnimationFrame(() => setTimeout(kickEager, 0));
   setTimeout(kickEager, 400);
   // Extensions load after the first frame is on its way; a missing extension folder is fine.
-  installExtensions(app);
+  // The welcome screen waits for them, so it offers the guided exploration only when the advisors can open it. A
+  // link that already opens a view (a city, an advisor, a lens…) goes straight there, without the welcome.
+  const sharedView = /(?:^#|&)(?:lens|city|state|advisor|view|tema|layers)=/.test(location.hash);
+  installExtensions(app).finally(() => {
+    const t = app.advisors?.tours?.[0];
+    welcome = initWelcome({ tour: t ? { title: t.title, sub: t.sub, open: () => app.advisors.openTour(t.id) } : null, onHelp: () => help.open() });
+    welcome.maybeShow(sharedView);
+  });
 }
 
 main().catch((err) => {

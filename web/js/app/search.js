@@ -5,6 +5,37 @@ import { icon } from "../ui/icon.js";
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const MAX = 8;
 
+// Rank of an entry {n, full, abbr?} for a normalized query (lower is better, -1 = no match).
+function score(e, q) {
+  if (e.abbr && e.abbr === q) return 0;
+  if (e.n.startsWith(q)) return e.n === q ? 0 : 1;
+  if ((" " + e.n).includes(" " + q)) return 2;
+  if ((" " + e.full).includes(" " + q)) return 3;
+  if (e.n.includes(q)) return 4;
+  if (e.full.includes(q)) return 5;
+  return -1;
+}
+
+/**
+ * City search with the top bar's rules, for other pickers (the City view's Compare, the rent exploration).
+ * Returns find(query, {max = 8, exclude: Set of city ids}) → cities, best first (ties by population).
+ */
+export function cityMatcher(cities) {
+  const entries = (cities || []).map((c) => ({ city: c, n: norm(c.name), full: norm(c.full), pop: c.population || 0 }));
+  return (q, { max = MAX, exclude = null } = {}) => {
+    q = norm(q);
+    if (!q) return [];
+    const out = [];
+    for (const e of entries) {
+      if (exclude?.has(e.city.id)) continue;
+      const s = score(e, q);
+      if (s >= 0) out.push([s, e]);
+    }
+    out.sort((a, b) => a[0] - b[0] || b[1].pop - a[1].pop);
+    return out.slice(0, max).map((x) => x[1].city);
+  };
+}
+
 /**
  * opts: {cities, states (list of {name, abbr, population?}), onPick({kind:'city'|'state', city?, index?})}
  */
@@ -31,16 +62,6 @@ export function initSearch(opts) {
 
   let results = [];
   let sel = -1;
-
-  function score(e, q) {
-    if (e.abbr && e.abbr === q) return 0;
-    if (e.n.startsWith(q)) return e.n === q ? 0 : 1;
-    if ((" " + e.n).includes(" " + q)) return 2;
-    if ((" " + e.full).includes(" " + q)) return 3;
-    if (e.n.includes(q)) return 4;
-    if (e.full.includes(q)) return 5;
-    return -1;
-  }
 
   function query(q) {
     q = norm(q);

@@ -26,7 +26,8 @@ const ROWS = [
   ]],
 ];
 
-export function initHelp() {
+/** opts: {onWelcome()} — adds a button that reopens the welcome screen. */
+export function initHelp(opts = {}) {
   const modal = document.getElementById("help");
   if (!modal) return { open() {}, close() {}, get isOpen() { return false; } };
   const card = modal.querySelector(".help-card");
@@ -34,6 +35,7 @@ export function initHelp() {
   card.innerHTML = `
     <button class="icon-btn help-close" data-close aria-label="Cerrar la ayuda">${icon("close", "✕", { size: 13 })}</button>
     <h2 id="help-title">${icon("help", "?", { size: 22 })}<span>Controles</span></h2>
+    ${opts.onWelcome ? `<p class="help-welcome">¿Es tu primera vez? <button type="button" class="wl-btn" data-welcome>Ver la bienvenida</button></p>` : ""}
     <div class="help-cols">${ROWS.map(([title, rows]) => `
       <section><h3>${title}</h3>${rows.map(([keys, what]) => `
         <div class="help-row"><span class="keys">${keys.map((k) => `<kbd>${k}</kbd>`).join("")}</span><span>${what}</span></div>`).join("")}
@@ -51,11 +53,15 @@ export function initHelp() {
   };
   modal.addEventListener("click", (e) => {
     if (e.target === modal || e.target.closest("[data-close]")) close();
+    else if (e.target.closest("[data-welcome]")) { restore = null; close(); opts.onWelcome(); }
   });
+  // Keep Tab inside the dialog.
   modal.addEventListener("keydown", (e) => {
     if (e.key !== "Tab") return;
-    e.preventDefault(); // the only focusable control is the close button
-    card.querySelector("[data-close]").focus();
+    const f = [...card.querySelectorAll("button, a[href]")];
+    const i = f.indexOf(document.activeElement);
+    e.preventDefault();
+    f[e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i === f.length - 1 ? 0 : i + 1)].focus();
   });
 
   return {
