@@ -144,8 +144,17 @@ export function createHashState(opts) {
     } finally {
       applying = false;
     }
-    entrySig = hashSig(location.hash);
+    // What applying the link set up (e.g. the lens a guided exploration turns on) belongs to the same history entry:
+    // the link is rewritten in place, so Back leaves the view instead of only undoing that.
+    entrySig = currentSig();
     lastWritten = location.hash;
+  }
+  function currentSig() {
+    try {
+      return sig(opts.read(), readExtras());
+    } catch {
+      return hashSig(location.hash);
+    }
   }
 
   const onNav = () => {
@@ -170,7 +179,7 @@ export function createHashState(opts) {
         } finally {
           applying = false;
         }
-        entrySig = hashSig(location.hash);
+        entrySig = currentSig();
       });
     }
     return () => {

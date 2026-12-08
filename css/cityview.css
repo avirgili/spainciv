@@ -346,6 +346,16 @@
 .cv-cmp-n { font: 13px var(--serif); color: var(--gold-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 button.cv-cmp-n { padding: 0; background: none; border: none; cursor: pointer; text-decoration: underline; text-decoration-color: rgba(201,164,92,.4); text-underline-offset: 3px; }
 button.cv-cmp-n:hover { color: #fff3cf; text-decoration-color: var(--gold); }
+.cv-scope { font-style: normal; letter-spacing: 0; text-transform: none; color: #d9b36a; white-space: nowrap; }
+.cv-cmp-act { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.cv-cmp-act button, .cv-chip-add { padding: 1px 7px; font-size: 10.5px; cursor: pointer; color: var(--gold-bright); background: rgba(0,0,0,.25);
+  border: 1px solid rgba(201,164,92,.4); border-radius: 10px; }
+.cv-cmp-act button:hover, .cv-chip-add:hover { background: rgba(201,164,92,.2); }
+.cv-cmp-pick { margin: 4px 0 2px; }
+.cv-cmp-hint:empty { display: none; }
+.cv-cmp-sugg { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 8px; font-size: 11px; }
+.cv-cmp-sugg:empty { display: none; }
+.cv-linkbtn { padding: 0; font-size: 11px; cursor: pointer; color: var(--gold-bright); background: none; border: none; text-decoration: underline; text-underline-offset: 2px; }
 
 .cv-foot { padding: 12px 18px 0; font-size: 11px; color: var(--ink-dim); line-height: 1.45; border-top: 1px solid rgba(201,164,92,.2); margin-top: 10px; }
 .cv-foot a { color: var(--gold); }

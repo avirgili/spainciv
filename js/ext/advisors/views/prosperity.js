@@ -6,14 +6,22 @@ import { createTable } from "../core/table.js";
 import { createScatter } from "../core/scatter.js";
 import { section, tiles, segmented, lensButton, sourcesHtml, topBy, frameBtn } from "../core/view.js";
 import { rowsHighlight } from "../core/data.js";
+import { mountRentTour, TOUR_ID, TOUR_TITLE } from "./rentTour.js";
 
 const METRO_MIN = 250000;
 const BIG_METRO = 500000;
 
 export function mount(ctx) {
+  if (ctx.params?.tema === TOUR_ID) return mountRentTour(ctx);
   const { app, data, el, link } = ctx;
   const n = data.nat;
   const { states, metros, counties } = data.levels;
+
+  // The guided exploration of rent effort, one click from the advisor (also linked from the welcome screen).
+  const tourBtn = () => `<button type="button" class="adv-tour-card" data-tour><span class="adv-kicker">Exploración guiada</span>
+    <b>${esc(TOUR_TITLE)}</b><span class="d">Compara el peso del alquiler en la renta de los hogares, ciudad por ciudad.</span><i aria-hidden="true">›</i></button>`;
+  el.insertAdjacentHTML("beforeend", tourBtn());
+  el.addEventListener("click", (e) => { if (e.target.closest("[data-tour]")) ctx.switchTo("prosperity", { tema: TOUR_ID }); });
 
   el.insertAdjacentHTML("beforeend", tiles([
     { label: "Renta media", value: dollars(n.median_income), sub: "por hogar" },
@@ -132,6 +140,7 @@ export function mount(ctx) {
   barList(rBody, { ...rOpts, rows: rentRows(hi), max: rmax, ariaLabel: "Mayor esfuerzo del alquiler" });
   rBody.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Menor esfuerzo</h4>`);
   barList(rBody, { ...rOpts, rows: rentRows(lo), max: rmax, ariaLabel: "Menor esfuerzo del alquiler" });
+  rBody.insertAdjacentHTML("beforeend", `<button type="button" class="adv-link" data-tour>Compara las ciudades que quieras en «${esc(TOUR_TITLE)}» ›</button>`);
 
   // --- unemployment ---------------------------------------------------------------------------------------------
   const uBody = section(el, { title: "Paro", note: `Parados ÷ población activa (INE, Encuesta de Población Activa, por provincia). Ciudades de ${count3(BIG_METRO)}+ habitantes.` });
