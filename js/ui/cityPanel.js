@@ -32,7 +32,7 @@ export function openCityPanel(city, ctx) {
     sections: [
       { title: "Rendimientos", html: `<div class="yield-grid">${yieldGrid(nation, city.yields)}</div>` },
       { title: "Servicios y vivienda", html: amenities(city, n) + gdpRow(city) },
-      { title: "Distritos · dónde trabaja la gente", html: industries(city, nation) },
+      { title: "Sectores · dónde trabaja la gente", html: industries(city, nation) },
     ],
     foot: `Fuentes: ${esc(nation.vintage)}${nation.gdp_vintage ? `; PIB: ${esc(nation.gdp_vintage)}` : ""}.
       ×N en verde = la parte del empleo de ese sector es N veces la de España.`,

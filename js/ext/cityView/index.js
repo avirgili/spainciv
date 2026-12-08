@@ -66,11 +66,11 @@ export async function install(app) {
   // The quick panel's industry list (ACS C24030: where residents work) is not the City View's Districts (BLS QCEW:
   // industries concentrated in the metro's own jobs). A line under it says so and opens the Districts tab.
   function addDistrictsLink(panel, city) {
-    const sec = [...panel.querySelectorAll(".cp-section")].find((s) => /where (people|residents) work/i.test(s.querySelector("h3")?.textContent || ""));
+    const sec = [...panel.querySelectorAll(".cp-section")].find((s) => /where (people|residents) work|dónde trabaja la gente/i.test(s.querySelector("h3")?.textContent || ""));
     if (!sec || sec.querySelector(".cv-plink")) return;
     const p = document.createElement("p");
     p.className = "cv-plink";
-    p.innerHTML = `These are residents' industries (ACS). The metro's specialised districts, from jobs counted at employers (BLS QCEW), are in the City View. <button type="button">Districts ›</button>`;
+    p.innerHTML = `Son los sectores en los que trabajan los residentes. Los distritos en los que se especializa la ciudad (censo del INE) están en la ficha de ciudad. <button type="button">Distritos ›</button>`;
     p.querySelector("button").onclick = () => openCityView(city, { section: "districts" });
     sec.appendChild(p);
   }
@@ -215,10 +215,10 @@ export async function install(app) {
       <div class="cv-ml-t"><i class="cv-ml-sw" style="--sc:${col}"></i><b title="${esc(m.city.full || m.city.name)}">${esc(m.city.name)}</b><span class="cv-ml-k">· ${n} hexágono${n === 1 ? "" : "s"}</span><button type="button" class="cv-ml-i" aria-controls="cv-ml-body" title="Leyenda">i</button></div>
       <div class="cv-ml-sch">${icon("layers", "▦", { size: 11 })}Posición de los distritos aproximada</div>
       <div class="cv-ml-body" id="cv-ml-body">
-        <div class="cv-ml-r"><span class="cv-ml-pill">${icon("pop", "👥", { size: 11 })}≈</span>residents per hex <small>(density × area)</small></div>
-        <div class="cv-ml-r"><span class="cv-ml-pill">${icon("l-developed", "▦", { size: 11 })}%</span>main land use</div>
-        <div class="cv-ml-r"><span class="cv-ml-hex" aria-hidden="true"></span>districts: real specialisations <small>(BLS QCEW)</small></div>
-        <p class="cv-ml-n">The districts are real (industries with a high share of the metro's jobs), but their positions are schematic: they are not where the jobs are.</p>
+        <div class="cv-ml-r"><span class="cv-ml-pill">${icon("pop", "👥", { size: 11 })}≈</span>residentes por hexágono <small>(densidad × superficie)</small></div>
+        <div class="cv-ml-r"><span class="cv-ml-pill">${icon("l-developed", "▦", { size: 11 })}%</span>uso principal del suelo</div>
+        <div class="cv-ml-r"><span class="cv-ml-hex" aria-hidden="true"></span>distritos: especializaciones reales <small>(INE, censo)</small></div>
+        <p class="cv-ml-n">Los distritos son reales (ramas con mucho más peso entre los ocupados de la ciudad que en España), pero su posición es esquemática: no es donde están los empleos.</p>
       </div>`;
     setLegendOpen(legendOpen ?? false);
   }
