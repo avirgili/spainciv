@@ -69,7 +69,9 @@ function detectSoftwareRendering() {
   }
 }
 const GPU = detectSoftwareRendering();
-const MAX_DPR = GPU.software ? 1 : 4;
+// The map is drawn at the screen's own resolution even without a graphics card: capping it at ×1 there made text
+// and lines soft on scaled screens for little gain (the lite renders while moving do most of the work).
+const MAX_DPR = 4;
 
 async function main() {
   const [world, cities, nation, lenses, sources, resources, statesData] = await Promise.all([
