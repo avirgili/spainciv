@@ -155,6 +155,8 @@ SpainCIV es una adaptación a España de **usaciv**, de Pablo Mayrgundter
 de Andrej Karpathy ([karpathy.ai/usaciv](https://karpathy.ai/usaciv)). El código de Estados Unidos sigue en el
 proyecto y se puede construir con `CIV_REGION=usa`.
 
+Adaptación a España: **Albert Virgili Moreno** ([github.com/avirgili](https://github.com/avirgili)).
+
 El código tiene licencia MIT (ver [LICENSE](LICENSE)). La licencia cubre el código, no los datos: cada fuente
 tiene sus propias condiciones, que se citan en el Almanaque. Los datos de OpenStreetMap son © de sus colaboradores,
 con licencia ODbL.

@@ -43,7 +43,7 @@ export function initHelp(opts = {}) {
     <p class="help-foot">Cada número sale de datos públicos: abre el <b>Almanaque</b> para ver las fuentes.
       El enlace de la barra de direcciones siempre vuelve a abrir esta misma vista.
       Código fuente: <a href="spainciv-source.zip" download>spainciv-source.zip</a> (MIT; se ejecuta con uv, ver su README).
-      SpainCIV es una adaptación a España de <a href="https://github.com/pablo-mayrgundter/usaciv" target="_blank" rel="noopener">usaciv</a>, creado por Andrej Karpathy.</p>`;
+      SpainCIV es una adaptación a España de <a href="https://github.com/pablo-mayrgundter/usaciv" target="_blank" rel="noopener">usaciv</a> (Pablo Mayrgundter), basado en el original de Andrej Karpathy. Adaptación: <a href="https://github.com/avirgili/spainciv" target="_blank" rel="noopener">Albert Virgili Moreno</a>.</p>`;
 
   const close = () => {
     if (modal.hidden) return;

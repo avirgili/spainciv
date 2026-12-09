@@ -41,8 +41,8 @@ export function initPedia(data) {
       población oficial del padrón (INE), dibujados en su núcleo urbano (GeoNames). Su economía es una estimación: la de su
       provincia (Eurostat) multiplicada por su parte de la población provincial.</p>
       <p>SpainCIV es una adaptación a España de
-      <a href="https://github.com/pablo-mayrgundter/usaciv" target="_blank" rel="noopener">usaciv</a>, el mapa de Estados
-      Unidos creado por Andrej Karpathy (licencia MIT).</p>
+      <a href="https://github.com/pablo-mayrgundter/usaciv" target="_blank" rel="noopener">usaciv</a>, el mapa de Estados Unidos de Pablo Mayrgundter, basado en el original de Andrej
+      Karpathy (licencia MIT). Adaptación: <a href="https://github.com/avirgili/spainciv" target="_blank" rel="noopener">Albert Virgili Moreno</a>.</p>
       <h4>Controles</h4>
       <p>Arrastra o usa las flechas / WASD para moverte · rueda, +/– o doble clic para el zoom · clic en una ciudad o una
       comunidad para abrirla · / o ⌘K para buscar · L para cambiar de lente · R para mostrar u ocultar recursos · ? para
