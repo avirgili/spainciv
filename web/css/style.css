@@ -216,8 +216,9 @@ kbd {
 .app-dock-left { left: 0; border-left: none; }
 .app-dock-right { right: 0; border-right: none; }
 .btn-ext.active, .btn-ext[aria-pressed="true"] { background: linear-gradient(180deg, #5a4a24, #3a2f15); border-color: var(--gold-bright); }
-/* Extension buttons cost top-bar room: their labels go first, then (body.tb-ext) the brand text gives way. */
-@media (max-width: 1720px) { .btn-ext .lbl { display: none; } .btn-ext { padding: 4px 7px; } body.tb-ext .turn { display: none; } }
+/* Extension buttons keep their name (the advisors icon alone says little to someone new): the brand's turn text
+   gives way first (body.tb-ext), then the brand name. */
+@media (max-width: 1720px) { body.tb-ext .turn { display: none; } }
 @media (max-width: 1320px) and (min-width: 701px) { body.tb-ext .brand-text { display: none; } }
 /* A docked dashboard plus the minimap leave the lens dock no room on smaller desktops: drop the minimap. */
 @media (max-width: 1360px) and (min-width: 701px) {
@@ -512,8 +513,8 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
   #topbar { gap: 12px; }
   .yields { gap: 10px; }
   .yield { font-size: 13px; }
-  .btn .lbl { display: none; }
-  .btn { padding: 4px 7px; }
+  .btn:not(.btn-ext) .lbl { display: none; }
+  .btn:not(.btn-ext) { padding: 4px 7px; }
   .search { flex-basis: 180px; min-width: 130px; }
 }
 @media (max-width: 1000px) and (min-width: 701px) {
